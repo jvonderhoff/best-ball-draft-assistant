@@ -11,6 +11,43 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-11-27: playoff lab — rows 10-17 have verdicts; only "commit early" (row 17) holds, and only in simulation
+
+Lab harness `tools/playoff-lab.js`, arms in `tools/playoff-lab-arms.js`, play-action, DK ADP
+(156836, 2026-11-27), stamp 392697b373 (661 players), scored on fresh worlds (10,000; seed
+999 / field 555). Ledger rows and the full numbers: `docs/PLAYOFF_LAB.md`.
+
+- **Row 14, a room where 40% of the seats stack** (`--room-share 0.4`, control only, seeds
+  500-509): the edge holds. Reach final 2.32% vs 0.45% for the mean other seat (+1.87,
+  se 0.18), win group 38.6% vs 12.3%, 10/10 drafts.
+- **Screen, 8 arms paired, seeds 510-519, all-ADP room** (control: win group 39.7%, reach
+  final 2.74%, win final 0.213%): `win:0.25` reach final −0.32 (se 0.15), `latewin:10`
+  −0.26 (se 0.09), `qbcap:1` −0.44 (se 0.11, worse in 9/10) — all LOST. `bring:0.15`
+  (the likely Super Bowl opponent of my main team) LOST on the number it was meant to
+  raise: win final −0.038 (se 0.016). `compute:48` NO EFFECT (reach final −0.00, se 0.10):
+  24 completions are enough. `lev:0.1` (teams the room has under-drafted vs an ADP room)
+  NO EFFECT: worse on all three, none past 2 se.
+- **Row 17, commit early** (`commit:0.1`: from my round-3 pick my main team is fixed —
+  most players, ties to the likelier Super Bowl team — and I take its best player when
+  his P(final) is within 10% of the top row). Confirm, seeds 520-559, n 40:
+
+| arm | win group | reach final | win final | biggest stack |
+|---|---|---|---|---|
+| control | 37.5% | 2.47% | 0.164% | 4.0 |
+| commit:0.1 | 35.0% | 2.41% | 0.197% | 4.6 |
+
+  Paired: win final +0.032 (se 0.012, 2.7 se; 19 better / 8 worse / 13 same), reach
+  final −0.07 (se 0.06, noise), win group −2.4 (se 0.9, worse 19/8). The screen pointed
+  the same way (win final +0.018, se 0.014). **It trades group-round survival for winning
+  the final**, which the stack bonus (row 9) could not do: that one tilted toward every
+  team I held at all times and cost reach-final; this one picks one team, only when its
+  player is nearly as good. Why that matters, untested: a guess.
+
+**Stage reached: simulation only.** Before it can be proposed for the page it needs real
+postseasons (`tools/playoff-backtest.sh`, 2016-25), which has no commit rule yet — that is
+the next step, and it needs an edit to the backtest that this lab session did not make.
+Not shipped; nothing on `/playoff` changed.
+
 ## 2026-11-27: playoff — a stack bonus builds bigger stacks and does NOT win the final more; not shipped
 
 100 replays (seeds 300-399, `explain-drafts2`-style scratch script) showed the tool's
