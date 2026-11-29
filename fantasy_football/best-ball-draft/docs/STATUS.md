@@ -11,6 +11,24 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-11-29: playoff — drafting in November: round-1 edge holds, no edge reaching the final
+
+**Asked:** does drafting now (November data) give up the tool's edge, against waiting for
+January? **Tested:** `tools/playoff-backtest.sh dk-12 24 --from 18 --method redraft
+--completions 2 --objective pfinal --data ../projections/data/playoff_backtest_mid`
+(240 new drafts, real 2016-25 postseasons), pooled with the 120 control drafts from
+`--from 6` the same day: 360 drafts, the tool's seat against the mean of the five ADP
+seats in the same draft.
+
+- Round 1: 25.3% vs 14.9% (+10.3, se 2.8). Round 2: 5.0% vs 3.1% (+1.9, se 1.0).
+- **Reach the final: 0.56% vs 0.67% (0.84x; −0.11, se 0.28)**, ahead in 2 of 10 seasons.
+  The new 240 alone: 0.97x.
+- January data (120 drafts, `--from 6`): final 4.8x, but ahead in only 3 of 10 seasons
+  (2022-24 carry it). Not yet run on the same 240 seeds.
+- Read: from November, the edge is real in rounds 1-2 and does not reach the final on
+  real seasons. Limits as always: synthetic ADP bots, 2 completions (the page uses 24),
+  one real postseason per season.
+
 ## 2026-11-29: playoff — valuing picks as a stacker, and a late QB2: neither helps
 
 **Asked:** "shouldn't we account for being able to stack teammates when we draft QB? We
