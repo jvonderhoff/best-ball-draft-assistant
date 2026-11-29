@@ -435,6 +435,50 @@
     return out;
   }
 
+  /* The roster check (the user, 2026-11-29: "how many are likely dead in week 1, and
+   * how many have a chance to have players for every position in the Super Bowl ...
+   * stacks on both AFC and NFC"). Display only, like wk1Lineup: none of it may
+   * re-rank -- every forced-shape rule has measured worse (PLAYOFF_LAB.md).
+   * Returns { dead1: E[players who do not play wild-card week], sbAny: P(any of mine
+   * plays the Super Bowl), sbFull: P(the whole lineup can be filled from the two
+   * Super Bowl teams), afc/nfc: { team, n } my biggest stack in each conference }.
+   * Measured on 2,000 fresh worlds, 2026-11-29: the tool's rosters 1.5% sbFull and
+   * 2+ in both conferences 88% of the time; ADP bots 0.04% and 57%. */
+  function rosterCheck(ctx, worlds, lineup, mine) {
+    const P = ctx.players, NP = worlds.P;
+    const fills = c => {
+      let spare = 0;
+      for (const pos of ['QB', 'RB', 'WR', 'TE']) {
+        const need = lineup[pos] || 0;
+        if ((c[pos] || 0) < need) return false;
+        if (pos !== 'QB') spare += c[pos] - need;
+      }
+      return spare >= (lineup.FLEX || 0);
+    };
+    let dead1 = 0, sbAny = 0, sbFull = 0;
+    worlds.brackets.forEach((br, w) => {
+      const inGame = rnd => new Set(br[rnd].flat());
+      const wc = inGame('WC'), sb = inGame('SB');
+      const plays = (i, rnd, teams) => teams.has(P[i].team) && Sim.available(P[i], rnd, ctx)
+        && (!worlds.playing || worlds.playing[w * NP + i]);
+      const c = {};
+      let k = 0;
+      for (const i of mine) {
+        if (!plays(i, 'WC', wc)) dead1++;
+        if (plays(i, 'SB', sb)) { c[P[i].pos] = (c[P[i].pos] || 0) + 1; k++; }
+      }
+      if (k) sbAny++;
+      if (fills(c)) sbFull++;
+    });
+    const top = conf => {
+      const n = {};
+      for (const i of mine) if (ctx.conf[P[i].team] === conf) n[P[i].team] = (n[P[i].team] || 0) + 1;
+      const [team, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [null, 0];
+      return { team, n: k };
+    };
+    return { dead1: dead1 / worlds.n, sbAny: sbAny / worlds.n, sbFull: sbFull / worlds.n, afc: top('AFC'), nfc: top('NFC') };
+  }
+
   /* Wild-card week, slot by slot: in how many postseasons my roster leaves each
    * lineup slot empty in round 1 (bye teams score nothing that week, nor do teams
    * that miss the playoffs or players who are out). A count of wild-card players
@@ -547,7 +591,7 @@
     return out.sort((x, y) => y.pMeet - x.pMeet);
   }
 
-  const api = { PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, seatOfPick, conflicts };
+  const api = { PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);

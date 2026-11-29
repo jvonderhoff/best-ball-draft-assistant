@@ -920,10 +920,21 @@ function renderCoverage() {
     return `<div class="wrow"><b>${pos}</b> <span class="k">start ${lineup[pos]} · expect ${exp.toFixed(1)} to play</span><br>${names}</div>`;
   }).join('');
   const expAll = mine.reduce((s, i) => s + S.wc[i], 0);
+  // The roster check (PlayoffRec.rosterCheck): dead in week 1, a full Super Bowl
+  // lineup, the biggest stack per conference. Display only; never re-ranks.
+  const rc = mine.length ? PlayoffRec.rosterCheck(S.ctx, S.worlds, lineup, mine) : null;
+  const stk = s => s.n ? `${s.team} ${s.n}` : 'none';
+  const check = rc ? `<div class="who"><b>Roster check</b>
+    <div class="wrow">Dead in week 1: <b>${rc.dead1.toFixed(1)}</b> of ${mine.length}</div>
+    <div class="wrow">Super Bowl: someone plays ${pct(rc.sbAny, 0)} · <b>full lineup ${pct(rc.sbFull, rc.sbFull < 0.1 ? 1 : 0)}</b>
+      <span class="k">(tool's finished rosters ~1.5%, ADP ~0.04%)</span></div>
+    <div class="wrow">Biggest stack: AFC <span class="tm AFC${rc.afc.n ? ' have' : ''}">${stk(rc.afc)}</span>
+      NFC <span class="tm NFC${rc.nfc.n ? ' have' : ''}">${stk(rc.nfc)}</span>
+      <span class="k">(a full Super Bowl lineup needs both)</span></div></div>` : '';
   $('coverage').innerHTML = `<div class="wk1"><b>Week 1 lineup</b> (wild card; bye teams score 0)<br>${chips.join('')}
     <div class="k">${st.filled.toFixed(1)} of ${st.slots} slots filled on average · all ${st.slots} filled in ${pct(st.pFull, 0)} of postseasons
     · red/orange % = how often that slot is empty</div>
-    ${mine.length ? `<div class="who"><div class="k">Expected to play week 1: ${expAll.toFixed(1)} of ${mine.length} players · % = chance he plays</div>${who}</div>` : ''}</div>`;
+    ${mine.length ? `<div class="who"><div class="k">Expected to play week 1: ${expAll.toFixed(1)} of ${mine.length} players · % = chance he plays</div>${who}</div>` : ''}${check}</div>`;
 }
 
 /* The warning above the picks, only when it matters (wk1State.late). */
