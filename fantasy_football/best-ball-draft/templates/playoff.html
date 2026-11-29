@@ -100,6 +100,9 @@
     .slot.ok { color: var(--green); border-color: var(--green); }
     .slot.risk { color: var(--orange); border-color: var(--orange); }
     .slot.empty { color: var(--red); border-color: var(--red); }
+    .who { margin-top: 6px; }
+    .wrow { margin-top: 4px; }
+    .wp.ok { color: var(--green); } .wp.risk { color: var(--orange); } .wp.empty { color: var(--red); }
     .alert { margin-top: 6px; padding: 6px 9px; border: 1px solid var(--orange); border-radius: 6px; background: var(--warn-bg); color: var(--text); }
     .need { color: var(--orange); font-size: 0.8em; font-weight: 700; }
     #mocks { font-size: 0.8em; }
@@ -903,9 +906,24 @@ function renderCoverage() {
     const label = j === 0 && x >= WK1_RISK ? `${pos} ${pct(x, 0)}` : pos;
     chips.push(`<span class="slot ${cls}" title="${pos}: no wild-card-week player to start here in ${pct(x, 0)} of postseasons">${label}</span>`);
   }
+  // Who would start there (the user, 2026-11-29: "track who I have expected to play in
+  // each position week 1"): my players by position, likeliest to play wild-card week
+  // first, so a slot's colour comes with the names behind it. Display only.
+  const mine = rosters()[S.mySeat], P = S.ctx.players;
+  const who = Object.keys(lineup).filter(pos => pos !== 'FLEX').map(pos => {
+    const ps = mine.filter(i => P[i].pos === pos).sort((a, b) => S.wc[b] - S.wc[a]);
+    const names = ps.length ? ps.map(i => {
+      const x = S.wc[i], cls = x >= 0.9 ? 'ok' : x >= 0.6 ? 'risk' : 'empty';
+      return `<span class="wp ${cls}" title="plays wild-card week in ${pct(x, 0)} of postseasons">${P[i].name} ${pct(x, 0)}</span>`;
+    }).join(' · ') : '<span class="k">none yet</span>';
+    const exp = ps.reduce((s, i) => s + S.wc[i], 0);
+    return `<div class="wrow"><b>${pos}</b> <span class="k">start ${lineup[pos]} · expect ${exp.toFixed(1)} to play</span><br>${names}</div>`;
+  }).join('');
+  const expAll = mine.reduce((s, i) => s + S.wc[i], 0);
   $('coverage').innerHTML = `<div class="wk1"><b>Week 1 lineup</b> (wild card; bye teams score 0)<br>${chips.join('')}
     <div class="k">${st.filled.toFixed(1)} of ${st.slots} slots filled on average · all ${st.slots} filled in ${pct(st.pFull, 0)} of postseasons
-    · red/orange % = how often that slot is empty</div></div>`;
+    · red/orange % = how often that slot is empty</div>
+    ${mine.length ? `<div class="who"><div class="k">Expected to play week 1: ${expAll.toFixed(1)} of ${mine.length} players · % = chance he plays</div>${who}</div>` : ''}</div>`;
 }
 
 /* The warning above the picks, only when it matters (wk1State.late). */
