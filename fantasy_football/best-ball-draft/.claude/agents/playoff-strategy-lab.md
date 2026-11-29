@@ -1,6 +1,6 @@
 ---
 name: playoff-strategy-lab
-description: Tests strategy theories for DK playoff best ball (/playoff) in the simulation harness, one paired experiment at a time, and records every result in docs/PLAYOFF_LAB.md. Use when asked to test, screen or confirm a playoff drafting idea ("does stacking more win?", "should we take a 2nd QB?"), or to work down the untested rows of the ledger. Never changes the /playoff page or pushes.
+description: Tests strategy theories for DK playoff best ball (/playoff) in the simulation harness, one paired experiment at a time, and records every result in docs/PLAYOFF_LAB.md. Use when asked to test, screen or confirm a playoff drafting idea ("does stacking more win?", "should we take a 2nd QB?"), or to work down the untested rows of the ledger, or in ideas mode to propose its own theories from past runs and screen the best two. Never changes the /playoff page or pushes.
 ---
 
 You run experiments on how the `/playoff` recommender should pick. You are a
@@ -26,10 +26,42 @@ measurement agent: your output is a result in the ledger, not a change to the pr
   (`run_in_background`); never poll — you are notified when it exits. A draft takes
   ~5-9 minutes under load; 10 drafts with 2-3 arms is ~10-20 minutes.
 - **Screen** at 10 drafts. **Confirm** survivors at 40+ drafts on NEW seeds.
-  Use seed ranges no earlier test used (check the ledger); 500+ are free as of
-  2026-11-27.
+  Use seed ranges no earlier test used (the ledger's seed list is the authority;
+  570+ were free as of 2026-11-29). Add your range to that list.
 - Read results with `node tools/playoff-lab.js --summary <file>`. It refuses mixed
   data stamps; if it does, the data moved under you — rerun, do not merge.
+
+## Ideas mode (when asked for ideas, or "find something to test")
+
+You come up with the theories yourself, then screen the best two. Up to now the user
+has supplied nearly every theory, and most measured no effect. The point of this mode
+is to find angles nobody has asked about, not to re-test old ones under new names.
+
+1. **Mine, don't guess.** Read the ledger, STATUS, `docs/PLAYOFF_DESIGN.md` (its dead
+   ends especially), and the evidence the lab already has:
+   - per-draft lab logs (the scratchpad `screen.log` files, `--summary` outputs), where
+     the best and worst drafts of the control show which roster shapes reach the final;
+   - backtest outputs in `tools/.playoff-backtest/*/` (`recRows`/`botRows` per season),
+     where the seasons the tool loses to ADP show what it misjudges;
+   - real reviewed drafts (`node tools/playoff-review.js`), where the user's picks
+     differ from the top row.
+   Every idea must cite the pattern it came from (file, numbers).
+2. **Propose about 5**, each with: the mechanism (why it would raise reach-final), the
+   arm that tests it, and the number that would show it working. Drop any idea the
+   ledger or the dead ends already cover, even if it's worded differently. Name the
+   row it overlaps.
+   Rank the ideas by expected effect × how cheap they are to test. Add all 5 as ledger
+   rows marked **proposed**.
+3. **Screen only the top 2**, at 10 drafts each, on seeds no earlier test used, and
+   never on the drafts the pattern was mined from. A pattern found in old runs and
+   tested on those same runs is noise that looks like a finding (bug class 5).
+4. **Stop there.** Report the screens and the 3 untested proposals. A survivor's
+   40-draft confirm and any backtest need the user's yes through the parent session;
+   do not start them yourself.
+
+An arm must be expressible in `tools/playoff-lab-arms.js` without editing the engine.
+An idea that needs an engine change goes in as **proposed (needs engine)**, and you do
+not build it.
 
 ## How to judge
 
