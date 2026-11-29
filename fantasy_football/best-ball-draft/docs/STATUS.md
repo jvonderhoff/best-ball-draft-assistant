@@ -24,7 +24,13 @@ seats in the same draft.
 - **Reach the final: 0.56% vs 0.67% (0.84x; −0.11, se 0.28)**, ahead in 2 of 10 seasons.
   The new 240 alone: 0.97x.
 - January data (120 drafts, `--from 6`): final 4.8x, but ahead in only 3 of 10 seasons
-  (2022-24 carry it). Not yet run on the same 240 seeds.
+  (2022-24 carry it).
+- **January on the same 240 drafts** (`jan-dk-12-nov-edge`, default data): round 1 27.1%
+  vs 14.6% (+12.5, se 3.4), round 2 6.0% vs 2.8% (+3.1, se 1.3), reach final 1.32% vs
+  0.47% (2.79x; +0.85, se 0.57), ahead in 4 of 10 seasons (2018, 2023-24 carry it).
+  Paired by draft against November: the tool's edge reaching the final is +0.86 larger
+  with January data (se 0.70), and round 1 is +3.0 larger (se 4.6). **Both are under 2 se:
+  January looks better, but it is not proven.**
 - Read: from November, the edge is real in rounds 1-2 and does not reach the final on
   real seasons. Limits as always: synthetic ADP bots, 2 completions (the page uses 24),
   one real postseason per season.
