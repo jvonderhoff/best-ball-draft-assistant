@@ -107,6 +107,22 @@ module.exports = {
     allow: (i, st) => st.P[i].pos !== 'QB' || st.round >= R
       || st.rosters[st.me].every(j => st.P[j].pos !== 'QB'),
   }),
+
+  // Wider candidate list (ledger 20): recommend() scores only the C players nearest
+  // ADP (the page uses 20). Replaying seeds 560-569, 22 of 120 control picks came
+  // from ADP ranks 14-19 of the 20, mostly in rounds 9-12: the cut binds late.
+  cands: (C = 40) => ({ key: 'cands' + C, rec: { candidates: C } }),
+
+  // Round-1 tie-break (ledger 21): among rows with pFinal >= t x the top row (an
+  // order that is mostly completion noise, PLAYOFF_DESIGN §10), take the one most
+  // likely to win the group round. pR1 is common enough to be measured well, and
+  // across tool rosters it tracks pFinal (corr 0.56-0.74). Opposite of `win`.
+  r1tie: (t = 0.9) => ({
+    rank: res => {
+      const best = res.filter(r => r.pFinal >= t * res[0].pFinal).sort((a, b) => b.pR[0] - a.pR[0])[0];
+      return [best, ...res.filter(r => r !== best)];
+    },
+  }),
 };
 
 // Super Bowl odds from 4,000 simulated brackets (own stream; only team odds are read).

@@ -11,6 +11,32 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-11-29: playoff lab, ideas pass — a wider candidate list wins the final more in a screen; five proposals in the ledger
+
+**Asked:** the lab's first ideas pass (theories mined from past runs, not supplied). Five
+went into `docs/PLAYOFF_LAB.md` as rows 20-24 with the pattern each came from; the two
+cheapest to test were screened. **Tested:** `node tools/playoff-lab.js --arms
+control,cands:40,r1tie:0.9`, seeds 570-579, n 10, stamp 392697b373 (661 players), DK ADP
+156836-2026-11-27, all-ADP room. Control 37.1% win group / 2.78% reach final / 0.163% win
+final; bots 12.6% / 0.45% / 0.010%.
+
+- **`cands:40`** (recommend() scores the 40 players nearest ADP, not 20; mined from the
+  replayed control drafts of seeds 560-569, where 22 of 120 picks came from ranks 14-19 of
+  the 20): win final **+0.042 (se 0.012), 8 better / 2 worse**; reach final +0.06 (se
+  0.11), no effect; win group −1.3 (se 0.9). Picks change only in rounds 7-12, usually by
+  taking McMillan (CAR) earlier. A screen, not a result: it needs the 40-draft confirm on
+  new seeds, and real postseasons after that, before it can be proposed for the page.
+- **`r1tie:0.9`** (among near-ties take the best group-round odds): LOST. Win group +7.2
+  (se 2.6) but reach final −0.71 (se 0.28) and win final −0.109 (se 0.046).
+- Also checked and dropped without a run: the tool does not over-fit its own seed-1 worlds
+  (its rosters read 1.098x higher there than on other world sets; the bots' read 1.099x).
+- Not built (rows 22-24 need real postseasons, a data rebuild or an engine change): the
+  January brackets under-rated bye teams (14 Super Bowl trips vs 10.2 expected, 2016-25);
+  the tool's edge stops after round 2 on real seasons (P(final | won round 2) 12.1% vs
+  bots 23.3% on November data); the one real DK board spreads out late (sd 3.0 → 8.7).
+
+The page is unchanged.
+
 ## 2026-11-29: playoff — drafting in November: round-1 edge holds, no edge reaching the final
 
 **Asked:** does drafting now (November data) give up the tool's edge, against waiting for
