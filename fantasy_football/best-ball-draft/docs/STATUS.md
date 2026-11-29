@@ -11,6 +11,22 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-11-29: playoff — valuing picks as a stacker, and a late QB2: neither helps
+
+**Asked:** "shouldn't we account for being able to stack teammates when we draft QB? We
+picked 2 QBs early." The recommender's simulated drafts make MY later picks by ADP, so
+a QB's stack upside counts only when ADP happens to land his teammates.
+**Tested** (PLAYOFF_LAB rows 18-19; `node tools/playoff-lab.js --arms
+control,mestack:6,qb2late:5`, seeds 560-569, n 10, stamp 392697b373):
+
+- **`mestack:6`** (`recommend` option `meStyle`, harness only: my later picks in every
+  completion stack like the room's stackers): reach final −0.40 (se 0.29), win final
+  −0.057 (se 0.050), both worse on 6-7 of 10 drafts; rosters stacked more (4.5 vs 4.2).
+  No effect, leaning worse, so no confirm run.
+- **`qb2late:5`**: bound in only 1 of 10 drafts; the tool rarely takes QB2 before round
+  5 on DK's ADP. No effect.
+- The page is unchanged. `meStyle` stays in `recommend()` as an inert harness switch.
+
 ## 2026-11-29: playoff — commit early on real postseasons: UNRESOLVED, not shipped
 
 **Asked:** does ledger row 17 (commit to a main team at round 3, take its best player

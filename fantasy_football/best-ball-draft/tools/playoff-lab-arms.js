@@ -93,6 +93,20 @@ module.exports = {
       },
     };
   },
+
+  // Value picks as a stacker (ledger 18): in recommend()'s simulated drafts my own
+  // later picks stack (Sim.stackBonus at style s; the room's stackers use 6), so a QB
+  // whose teammates are still on the board is worth what stacking him would make him.
+  // Unlike `stack` (LOST), it re-ranks nothing after the fact: it changes the question.
+  mestack: (s = 6) => ({ key: 'mestack' + s, rec: { meStyle: s } }),
+
+  // QB2 not before round R (ledger 19): the first QB any time, a second only from
+  // round R. The page takes QB2 in rounds 2-3 on many boards; never a 2nd QB LOST.
+  qb2late: (R = 5) => ({
+    key: 'qb2late' + R,
+    allow: (i, st) => st.P[i].pos !== 'QB' || st.round >= R
+      || st.rosters[st.me].every(j => st.P[j].pos !== 'QB'),
+  }),
 };
 
 // Super Bowl odds from 4,000 simulated brackets (own stream; only team odds are read).

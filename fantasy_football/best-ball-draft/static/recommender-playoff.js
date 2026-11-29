@@ -281,7 +281,13 @@
       // opts.room: the room I expect (share of stackers among the other seats; my own
       // later picks stay ADP). Drawn per completion on its own stream, so a share of 0
       // or no room leaves every completion exactly as before.
-      const styles = opts.room && opts.room.share ? Sim.roomStyles(format.podSize, opts.room.share, Sim.mulberry32(rngSeed + 7919), me) : null;
+      let styles = opts.room && opts.room.share ? Sim.roomStyles(format.podSize, opts.room.share, Sim.mulberry32(rngSeed + 7919), me) : null;
+      // opts.meStyle (HARNESS ONLY, PLAYOFF_LAB row 18; the page never sets it): my own
+      // later picks in each completion are drafted as a stacker of that style, so a
+      // candidate is valued as if I will stack around him rather than as if the rest of
+      // my draft follows ADP. The question (the user, 2026-11-29): a QB's value should
+      // include the teammates I could still add. Unset leaves every completion as before.
+      if (opts.meStyle) { styles = styles ? styles.slice() : new Array(format.podSize).fill(0); styles[me] = opts.meStyle; }
       if (method === 'redraft') {
         for (const c of cands) {
           const rosters = board.rosters.map(r => r.slice());
