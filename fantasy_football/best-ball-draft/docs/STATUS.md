@@ -11,6 +11,24 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-11-29: playoff — commit early on real postseasons: UNRESOLVED, not shipped
+
+**Asked:** does ledger row 17 (commit to a main team at round 3, take its best player
+within 10% of the top row), which won in the lab, hold on real postseasons?
+**Tested:** `tools/playoff-backtest.js` gained `--arm name:param`, which runs a
+re-ranking arm from `tools/playoff-lab-arms.js` with the lab's own code (arms that change
+`recommend()` inputs are refused). `tools/playoff-backtest.sh dk-12 12 --from 6 --method
+redraft --completions 2 --objective pfinal --arm {control,commit:0.1}`, on mid-November
+and January data, 120 drafts each, paired by draft. Control matched the 2026-11-25
+qb-none run exactly.
+
+- **Mid-November data:** reach final 0.310% → 0.598% (+0.29, se 0.14), 8 better / 5
+  worse, never worse in any season.
+- **January data:** reach final 2.35% → 1.46% (−0.89, se 0.48), 9 better / 12 worse,
+  mostly 2022 and 2024.
+- Opposite signs at ~2 se each: not a result. Same verdict class as row 7. The page is
+  unchanged; a retest would need more drafts (new `--from` seeds), not a ship.
+
 ## 2026-11-27: playoff lab — rows 10-17 have verdicts; only "commit early" (row 17) holds, and only in simulation
 
 Lab harness `tools/playoff-lab.js`, arms in `tools/playoff-lab-arms.js`, play-action, DK ADP

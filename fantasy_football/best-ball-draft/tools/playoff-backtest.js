@@ -75,6 +75,20 @@ const realField = Rec.buildField(ctx, real, adp, format, { seed: 4242, room: ROO
 const RULE = args.rule || 'none';
 const WC = Rec.wcPlay(ctx, worlds);
 let ruleFallbacks = 0;
+// --arm name:param: a strategy from tools/playoff-lab-arms.js applied to my pick, so a
+// theory that won in the lab meets real postseasons with the SAME code (PLAYOFF_LAB.md
+// stage 3). Only re-ranking arms are supported here (no rec/allow): those change what
+// recommend() is asked, which the lab's arms express against its own engine.
+const ARM_SPEC = args.arm || 'control';
+const ARM = (() => {
+  const [name, param] = ARM_SPEC.split(':');
+  const f = require(path.join(__dirname, 'playoff-lab-arms.js'))[name];
+  if (!f) throw new Error(`unknown --arm ${name}`);
+  const a = f(param === undefined ? undefined : parseFloat(param));
+  if (a.rec || a.allow) throw new Error(`--arm ${name} changes recommend() inputs; the backtest supports re-ranking arms only`);
+  return a;
+})();
+let armMoved = 0, armPicks = 0;
 
 const rows = [];
 // --from N starts at draft N, so a second batch adds new drafts instead of repeating seeds.
@@ -93,7 +107,17 @@ for (let d = FROM; d < FROM + DRAFTS; d++) {
       const out = Rec.recommend(ctx, worlds, adp, field, format, { mySeat, rosters, taken, nextPick: pick },
         { candidates: CANDS, completions: COMPS, method: METHOD, allow, room: model });
       // A rule that leaves no candidate falls back to the unruled pick (counted).
-      if (out.results.length) choice = out.results[0].idx;
+      if (out.results.length) {
+        let res = out.results;
+        if (ARM.rank) {
+          const mine = {};
+          for (const i of rosters[mySeat]) mine[ctx.players[i].team] = (mine[ctx.players[i].team] || 0) + 1;
+          res = ARM.rank(res, { ctx, P: ctx.players, adp, format, me: mySeat, rosters, taken, pick,
+            round: rosters[mySeat].length + 1, mine });
+          armPicks++; if (res[0].idx !== out.results[0].idx) armMoved++;
+        }
+        choice = res[0].idx;
+      }
       else { ruleFallbacks++; choice = Rec.recommend(ctx, worlds, adp, field, format, { mySeat, rosters, taken, nextPick: pick },
         { candidates: CANDS, completions: COMPS, method: METHOD, room: model }).results[0].idx; }
     } else {
@@ -111,18 +135,18 @@ for (let d = FROM; d < FROM + DRAFTS; d++) {
     const conf = {}; let wcExp = 0;
     for (const i of rosters[s]) { conf[ctx.conf[ctx.players[i].team]] = (conf[ctx.conf[ctx.players[i].team]] || 0) + 1; wcExp += WC[i]; }
     const qbs = rosters[s].filter(i => ctx.players[i].pos === 'QB').length;
-    rows.push({ draft: d, seat: s, rec: s === mySeat, pR: v.pR, pFinal: v.pFinal, ev: v.ev, conf, wcExp,
+    rows.push({ draft: d, seat: s, rec: s === mySeat, pR: v.pR, pFinal: v.pFinal, pWin: v.pWin, ev: v.ev, conf, wcExp,
       wc: sc[s][0], teams, qbs });
   }
 }
 const mean = (xs, f) => xs.reduce((a, x) => a + f(x), 0) / xs.length;
 const rec = rows.filter(r => r.rec), bot = rows.filter(r => !r.rec);
 const out = {
-  season, preset, objective: format.payouts.length ? 'ev' : 'pfinal', method: METHOD, rule: RULE, ruleFallbacks, drafts: DRAFTS, champion: file.champion, ms: Date.now() - t0,
-  rec: { pR1: mean(rec, r => r.pR[0]), pR2: mean(rec, r => r.pR[1]), pFinal: mean(rec, r => r.pFinal), ev: mean(rec, r => r.ev) },
+  season, preset, objective: format.payouts.length ? 'ev' : 'pfinal', method: METHOD, rule: RULE, ruleFallbacks, arm: ARM_SPEC, armMoved, armPicks, drafts: DRAFTS, champion: file.champion, ms: Date.now() - t0,
+  rec: { pR1: mean(rec, r => r.pR[0]), pR2: mean(rec, r => r.pR[1]), pFinal: mean(rec, r => r.pFinal), pWin: mean(rec, r => r.pWin), ev: mean(rec, r => r.ev) },
   bot: { pR1: mean(bot, r => r.pR[0]), pR2: mean(bot, r => r.pR[1]), pFinal: mean(bot, r => r.pFinal), ev: mean(bot, r => r.ev) },
   // Per-draft values, so two runs on the same seeds can be compared draft by draft.
-  recRows: rec.map(r => ({ draft: r.draft, pR1: r.pR[0], pR2: r.pR[1], pFinal: r.pFinal, conf: r.conf, wcExp: r.wcExp, qbs: r.qbs })),
+  recRows: rec.map(r => ({ draft: r.draft, pR1: r.pR[0], pR2: r.pR[1], pFinal: r.pFinal, pWin: r.pWin, conf: r.conf, wcExp: r.wcExp, qbs: r.qbs })),
   botRows: bot.map(r => ({ draft: r.draft, pR1: r.pR[0], pR2: r.pR[1], pFinal: r.pFinal, qbs: r.qbs })),
   recTeams: rec.map(r => Object.entries(r.teams).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, k]) => `${t}${k}`).join(' ')),
 };
