@@ -11,6 +11,34 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-11-30: playoff lab — four teams only LOSES badly; the wider candidate list does not confirm
+
+**Asked:** confirm the ideas pass's survivor (ledger row 20, `cands:40`) and test the
+user's theory of drafting only four teams, two per conference (row 25, `teams:4`).
+
+**Run:** one run, both arms plus control, seeds 580-619, n 40, stamp 39950905b1 (661
+players), DK ADP 156836-2026-11-27, all-ADP room, on a FROZEN copy of the 2026-11-29
+data. A first start read `../projections/data` directly and was stopped when the
+Sunday odds refresh rewrote it mid-run; those results were discarded (the agent file
+now requires a frozen copy). Control: win group 41.2%, final 2.99%, win final 0.169%.
+
+| arm | win group | reach final | win final | paired reach final vs control |
+|---|---|---|---|---|
+| control | 41.2% | 2.99% | 0.169% | |
+| `cands:40` | 39.4% | 2.87% | 0.182% | −0.12 (se 0.08), 16/20 |
+| `teams:4` | 28.3% | 1.93% | 0.187% | **−1.06 (se 0.10), 1/39** |
+
+- **`teams:4` LOST**, 39 of 40 drafts worse: round 1 −12.95 (se 1.26), reach final down
+  a third. Win final +0.018 (se 0.017) is noise. Two teams per conference means one
+  loss in either half sinks half the roster before the conference games.
+- **`cands:40` NO EFFECT**: the screen's win-final gain (+0.042, 3.5 se at n 10) shrank
+  to +0.013 (se 0.013) at n 40; round 1 −1.81 (se 0.89) leans worse. A 10-draft
+  screen at 3.5 se was noise, which is what the confirm step is for. Not shipped.
+
+**Decision:** neither ships; the page is unchanged. Stage reached: sim only.
+
+---
+
 ## 2026-11-29: playoff lab, ideas pass — a wider candidate list wins the final more in a screen; five proposals in the ledger
 
 **Asked:** the lab's first ideas pass (theories mined from past runs, not supplied). Five
