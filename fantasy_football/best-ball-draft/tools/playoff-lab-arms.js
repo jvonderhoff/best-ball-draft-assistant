@@ -113,6 +113,32 @@ module.exports = {
   // from ADP ranks 14-19 of the 20, mostly in rounds 9-12: the cut binds late.
   cands: (C = 40) => ({ key: 'cands' + C, rec: { candidates: C } }),
 
+  // Four teams only (ledger 25, the user's theory 2026-11-29): my roster draws from
+  // at most N teams, N/2 per conference, so if they all reach the conference games
+  // every player is still scoring. Players of teams already mine are always allowed,
+  // even past the ADP cut (recommend() sorts the allowed pool by ADP, so they become
+  // candidates) — that reach is the theory's cost and is meant to be measured. If no
+  // player of my teams can legally be taken (DK minimums, all gone), anyone may be:
+  // an empty candidate list would crash the draft rather than test the idea.
+  teams: (N = 4) => {
+    const Rec = require('../static/recommender-playoff.js');
+    const left = new WeakMap();                                   // per pick: any of my teams' players left?
+    return {
+      key: 'teams' + N,
+      allow: (i, st) => {
+        const mineT = Object.keys(st.mine), t = st.P[i].team, conf = st.ctx.conf;
+        if (st.mine[t]) return true;
+        if (mineT.length < N && mineT.filter(x => conf[x] === conf[t]).length < N / 2) return true;
+        if (!left.has(st)) {
+          const tk = new Set(st.taken);
+          left.set(st, st.P.some((p, j) => st.mine[p.team] && !tk.has(j) && st.adp[j] > 0 && p.avail
+            && Rec.canTake(st.ctx, st.format, st.rosters[st.me], j)));
+        }
+        return !left.get(st);
+      },
+    };
+  },
+
   // Round-1 tie-break (ledger 21): among rows with pFinal >= t x the top row (an
   // order that is mostly completion noise, PLAYOFF_DESIGN §10), take the one most
   // likely to win the group round. pR1 is common enough to be measured well, and
