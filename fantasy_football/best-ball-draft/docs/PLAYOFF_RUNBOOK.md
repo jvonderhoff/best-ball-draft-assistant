@@ -40,6 +40,13 @@ The `/playoff` page exists only locally until it is pushed.
 
 ## 2a. Mid-season (every Tuesday until Jan 10)
 
+**Automated since 2026-11-29:** Claude scheduled tasks `playoff-odds-refresh` (Sunday
+23:45 CT, after the Sunday night game) and `playoff-odds-refresh-tuesday` (Tuesday 09:00,
+after Monday night) run these steps, publish, and check prod serves the new build. Before a
+draft, press *Run now* on either for a fresh build. They stop without publishing when no
+new results are posted, when a contender has no single starting QB, or once seeds are
+final (§2 stays by hand). They never edit `season_over.json`: they list the CANDIDATES.
+
 The same four commands as §2 below, with two differences in what to read:
 
 - `playoff-bracket` prints `SEASON SIM: N regular-season games left`. That is

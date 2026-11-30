@@ -20,6 +20,11 @@ measurement agent: your output is a result in the ledger, not a change to the pr
 - Engine: `tools/playoff-lab.js`. Strategies: `tools/playoff-lab-arms.js`. Write a
   new theory as a new arm there; never edit the engine to special-case one arm.
   An arm that changes `recommend()` inputs must declare a `key`.
+- **Run on a frozen copy of the data**, never `../projections/data` directly: copy
+  `playoff_bracket.json` and `playoff_players.json` to a scratch folder and pass that as
+  `--data`. The odds refresh (scheduled Sunday night and Tuesday, or by hand) rewrites
+  them, and a run whose later drafts read the new files mixes two stamps (2026-11-29: a
+  40-draft run was stopped and restarted for exactly this).
 - Always use DK's real ADP: the newest file in `tools/.playoff-adp/`
   (`node tools/playoff-adp.js` pulls a fresh one). Data: `../projections/data`.
 - Shard with `xargs -n 1 -P 10`, one draft per process, in the background
