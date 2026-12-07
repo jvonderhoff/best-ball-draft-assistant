@@ -169,7 +169,14 @@ Every test count on the map is tagged `<span data-tests="…">` so it can be che
 **The agent's reports are graded too**: `evals/startsit/grade.py <report.md> <startsit.json>`
 checks a /startsit report against the skill's own promises (weekly gate, one table per
 league, no OUT/IR starter, empty slots called, brevity). Real runs go in
-`evals/startsit/runs/<date>/`, gitignored: this repo is public.
+`evals/startsit/runs/<date>/`, gitignored: this repo is public. `evals/inactives/grade.py`
+does the same for an `/inactives` report.
+
+**A scheduled task is a thin wrapper around a command in `.claude/commands/`.** It names
+the arguments, such as the window or the week, and says where to report. It never
+restates the steps. Task prompts live outside git, in `~/.claude/scheduled-tasks/`. When
+the inactives steps were copied into six of them, one kept an old rule after the
+rule had changed.
 
 `dynasty-rankings/` and `best-ball-extension/` were removed 2026-09-08. What a
 correct deletion looks like, and what went with each: `docs/DECISIONS.md`.
