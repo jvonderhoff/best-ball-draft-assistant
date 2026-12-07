@@ -1,5 +1,5 @@
 ---
-description: Rebuild Fantasy HQ's News tab from the news archive — your players, your teams (the Lions), your waiver targets — as news_interests.json says.
+description: Rebuild Fantasy HQ's News tab from the news archive — your rostered players and your waiver targets — as news_interests.json says.
 ---
 
 # /news — refresh the News tab
@@ -45,6 +45,6 @@ approval nobody is there to give, leave the tab as it was and say so in one line
 
 ## Report
 
-One footer line: `> News tab: <n> my players / <n> my teams / <n> watching, archive <h>h old`
+One footer line: `> News tab: <n> my players / <n> watching, archive <h>h old`
 (or why not). A story is reading material, never a reason on its own to change a
 lineup or make a claim: the market and LateRound still decide.
