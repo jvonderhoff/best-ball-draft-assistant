@@ -171,6 +171,12 @@ DK's scoring toward this league's where the rate could be measured. It is counte
 separately in the START header for that reason. Two defences inside 2 points of each
 other is not a decision worth agonising over.
 
+## Then: the News tab (after any HQ refresh)
+
+When this run also refreshes Fantasy HQ, follow `.claude/commands/news.md` after the
+This week tab and add its one footer line. News is reading for the user, never an input
+here: it does not change a lineup call.
+
 ## Finally: one section per league, lineup as a table
 
 The analysis above is for YOU to do, not to narrate. The reader wants the lineup.

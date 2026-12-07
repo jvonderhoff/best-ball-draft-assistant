@@ -315,6 +315,11 @@ ran ~32 yards LOW from a ladder-integration bug fixed 2026-10-08, so week 5 on
 should read near zero. If the newest week is still 20+ yards low, say so in
 Inputs as a regression to look at; anything else is one quiet line.
 
+## Step 7 — the News tab (one footer line)
+
+After the HQ tabs, follow `.claude/commands/news.md`. It runs after Step 3, so Watching
+lists this week's waiver targets. A story is never a claim reason on its own.
+
 ## The report
 
 The routine started as "should I put a FAAB bid or a waiver claim on anyone",

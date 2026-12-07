@@ -349,7 +349,7 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
       <a class="card plain" href="#seams"><span class="nm">What crosses between them</span><span class="ds">Every file and HTTP call that moves data between projects, what it's keyed on, when it goes stale, and where every number comes from.</span></a>
       <a class="card plain" href="#schedule"><span class="nm">What runs by itself</span><span class="ds">The scheduled jobs on the Mac, and which ones are actually on in-season.</span></a>
       <a class="card plain" href="#health"><span class="nm">Is anything broken?</span><span class="ds">One health command per project, the test suites, and what changes next season.</span></a>
-      <a class="card plain" href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq"><span class="nm">Fantasy HQ ↗</span><span class="ds">The phone dashboard (pinned Artifact): this week's lineups in all four leagues, each roster's needs and the waiver options that fill them, usage &amp; luck for trades and waivers, and the day's DFS builds, Classic and showdown. Fed by the Sunday and Tuesday tasks, <code>/sunday</code> and <code>/showdown</code>.</span></a>
+      <a class="card plain" href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq"><span class="nm">Fantasy HQ ↗</span><span class="ds">The phone dashboard (pinned Artifact): this week's lineups in all four leagues, each roster's needs and the waiver options that fill them, usage &amp; luck for trades and waivers, the day's DFS builds, Classic and showdown, and News: stories about your players, the Lions and your waiver targets. Fed by the Sunday and Tuesday tasks, <code>/sunday</code> and <code>/showdown</code>.</span></a>
     </nav>
   </main>
 
@@ -440,7 +440,7 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
         <div><dt>Runs</dt><dd>Locally only. Analysis page at <code>localhost:8100</code></dd></div>
         <div><dt>Stores</dt><dd><code>data/store.db</code> (ids, snapshots) · <code>data/analysis.db</code></dd></div>
         <div><dt>Keyed on</dt><dd><code>dk_player_id</code>, crosswalked to every other id</dd></div>
-        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="projections">308</span> tests</dd></div>
+        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="projections">317</span> tests</dd></div>
       </dl>
     </header>
 
@@ -762,7 +762,7 @@ node tools/check-model-change.js
         <div><dt>Runs</dt><dd>CLI · live draft board at <code>:8200</code>, open to your wifi</dd></div>
         <div><dt>Store</dt><dd><code>data/leagues.db</code>, a cache of Sleeper that's safe to delete</dd></div>
         <div><dt>Keyed on</dt><dd><code>sleeper_id</code> · does no name matching</dd></div>
-        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="sleeper">457</span> tests</dd></div>
+        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="sleeper">461</span> tests</dd></div>
       </dl>
     </header>
 
@@ -876,7 +876,7 @@ tools/weekly.sh
             <dt>leagues · roster</dt><dd>What the rules really are; what has projections.</dd>
             <dt>board · plan · queue</dt><dd>Draft prep.</dd>
             <dt>page · serve</dt><dd>Phone board; live draft board.</dd>
-            <dt>startsit · waivers</dt><dd>The weekly calls. <code>waivers</code> also suggests a FAAB bid. <code>startsit --json</code> writes the lineups for Fantasy HQ, whose lineups, free adds and option order follow LateRound's ranks with the market beside them for contrast (the market's lineup only if no capture covers the week); <code>tools/dashboard_rows.py</code> and <code>tools/dashboard_usage.py</code> flatten them, and the usage export, for its tabs, and <code>tools/dashboard_waivers.py</code> turns <code>needs --json</code> + <code>waivers --json</code> into its Waivers tab (needs, options with the drop, deadlines, LateRound's ROS list unrostered, your roster against it worst-first; no invented bid). <code>startsit</code> also lists free players who would raise the lineup this week, scored on the market else Sleeper's weekly projection (<code>sleeper_weekly</code> in the props export), never a season average. Where LateRound ranks nobody, a priced player the market clearly prefers takes the weakest priced starter's seat, labelled a market call.</dd>
+            <dt>startsit · waivers</dt><dd>The weekly calls. <code>waivers</code> also suggests a FAAB bid. <code>startsit --json</code> writes the lineups for Fantasy HQ, whose lineups, free adds and option order follow LateRound's ranks with the market beside them for contrast (the market's lineup only if no capture covers the week); <code>tools/dashboard_rows.py</code> and <code>tools/dashboard_usage.py</code> flatten them, and the usage export, for its tabs, and <code>tools/dashboard_waivers.py</code> turns <code>needs --json</code> + <code>waivers --json</code> into its Waivers tab (needs, options with the drop, deadlines, LateRound's ROS list unrostered, your roster against it worst-first; no invented bid). <code>tools/dashboard_news.py</code> builds its News tab from the projections news archive, by <code>news_interests.json</code> (your players, your teams, your waiver targets; each story once). <code>startsit</code> also lists free players who would raise the lineup this week, scored on the market else Sleeper's weekly projection (<code>sleeper_weekly</code> in the props export), never a season average. Where LateRound ranks nobody, a priced player the market clearly prefers takes the weakest priced starter's seat, labelled a market call.</dd>
             <dt>needs</dt><dd>What each roster is short of, off its lineup: a position below its floor (IR gone, a one-week Out not), a slot a bye or an Out empties this week or the next two, a starter a free player beats by a whole tier. Then the free players at those positions only, each with a drop that keeps every floor. <code>--json</code> feeds the <code>/tuesday</code> eval.</dd>
             <dt>gaps · trades</dt><dd>Roster shape against a rank list. It opens each league with <code>THIS WEEK</code>: the lineup as set in Sleeper, each slot that is EMPTY (DEF included), on a BYE, OUT, or a BACKUP on his team's depth chart, with the bench players who could cover (22 Oct: an empty DEF slot, a QB3 in the lineup and an IR pickup all went unseen). Free players who cannot play are marked and never paired as an add. Every running back it lists says whose job he is one injury from (<code>RB2 behind J. Taylor (RB4)</code>); the redraft trade board (LateRound vs consensus, priced by FantasyCalc).</dd>
             <dt>snapshot · doctor</dt><dd>Refresh the committed stat lines; health.</dd>
@@ -895,7 +895,7 @@ tools/weekly.sh
             <li><code>sleeper/docs/DRAFT_DAY.md</code>: runbook, queue by browser</li>
             <li><code>.claude/commands/startsit.md</code></li>
             <li><code>.claude/commands/inactives.md</code>: swap a confirmed-Out starter before kickoff, proven by <code>sleeper/tools/lineup_guard.py</code></li>
-            <li><a href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq">Fantasy HQ</a>: this week's lineups, waivers, and usage &amp; luck, on the phone (private Artifact)</li>
+            <li><a href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq">Fantasy HQ</a>: this week's lineups, waivers, usage &amp; luck and news, on the phone (private Artifact)</li>
           </ul>
         </div>
       </aside>
@@ -1410,7 +1410,7 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
     <header class="dhead">
       <span class="eyebrow">~/Library/LaunchAgents · Central time</span>
       <h1>What runs by itself</h1>
-      <p class="lede">Two kinds: nine launchd jobs on the Mac, and the Claude tasks below them. The launchd jobs are launchd rather than cron, because cron silently skips a run while the Mac sleeps and launchd fires at the next wake. <b>In season only four do anything</b>: the Tuesday standings and xFP, and the two DFS jobs. The nightly refresh is disabled and the news and market report are unloaded until next preseason (re-load with <code>launchctl load ~/Library/LaunchAgents/&lt;job&gt;.plist</code>); auto-queue is loaded but past its deadline. Checked with <code>launchctl print</code> on 22 Sep 2026. What you run by hand each day is on <a href="#week">Your week</a>. Nothing on this list changes what the recommender scores with; publishing the payload is always done by hand.</p>
+      <p class="lede">Two kinds: ten launchd jobs on the Mac, and the Claude tasks below them. The launchd jobs are launchd rather than cron, because cron silently skips a run while the Mac sleeps and launchd fires at the next wake. <b>In season only five do anything</b>: the Tuesday standings and xFP, the news archive, and the two DFS jobs. The nightly refresh is disabled and the news and market report are unloaded until next preseason (re-load with <code>launchctl load ~/Library/LaunchAgents/&lt;job&gt;.plist</code>); auto-queue is loaded but past its deadline. Checked with <code>launchctl print</code> on 22 Sep 2026. What you run by hand each day is on <a href="#week">Your week</a>. Nothing on this list changes what the recommender scores with; publishing the payload is always done by hand.</p>
     </header>
     <div class="tbl frame"><table class="week">
       <thead><tr><th>Job</th><th>What it does</th><th class="d">Sun</th><th class="d">Mon</th><th class="d">Tue</th><th class="d">Wed</th><th class="d">Thu</th><th class="d">Fri</th><th class="d">Sat</th><th>Writes outside the Mac?</th></tr></thead>
@@ -1418,6 +1418,7 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
         <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.nightly</td><td class="what">Refresh every draft source, build, <b>stop at the dry run</b>, write a report. Disabled 14 Sep, since drafting is over; re-enable before next season's drafts.</td><td class="span" colspan="7"><span class="pill mute">disabled</span> · was Tue &amp; Fri 07:30</td><td><span class="pill ok">no</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.marketreport</td><td class="what">News and price movement, on the days nightly doesn't run</td><td class="span" colspan="7"><span class="pill mute">unloaded</span> · retired in-season, as planned; was five mornings 07:30</td><td><span class="pill ok">no</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.newspoll</td><td class="what">Poll news feeds into <code>store.db</code></td><td class="span" colspan="7"><span class="pill mute">unloaded</span> · retired in-season, as planned; was every 3 hours</td><td><span class="pill ok">no</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.newsarchive</td><td class="what">Poll RotoWire, CBS, Yahoo and Pride of Detroit into <code>projections/data/news.db</code>, tagged to players and teams, all season and never pruned. Feeds HQ's News tab and a later news-vs-role-changes test. Added 7 Dec 2026.</td><td class="span" colspan="7">every 3 hours</td><td><span class="pill ok">no</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.newspush</td><td class="what">Push the news bundle to <code>/news</code> on Render</td><td class="span" colspan="7"><span class="pill mute">unloaded</span> · retired in-season, as planned; was every 3 hours</td><td><span class="pill warn">/news only</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.weeklyxfp</td><td class="what">Refresh nflverse and <code>games.csv</code>, find the week that just finished (every game final, not a calendar guess — and the schedule is refetched, or a stale copy reads Monday night as unplayed and the week is skipped), score actual-vs-expected FP + team pass rate/red-zone rate/target-share into <code>store.db</code>; export DK points per player (<code>dk_scores.json</code>) for <code>/season</code>. The standings capture runs after it, at 08:30.</td><td class="d off">·</td><td class="d off">·</td><td class="d">08:00</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill ok">no</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--bb)"></span>com.bba.standings</td><td class="what">Capture every best-ball entry's standing from DK, push to <code>/season</code>. After weekly xFP, because it reads that job's <code>dk_scores.json</code>; Wednesday is the retry.</td><td class="d off">·</td><td class="d off">·</td><td class="d">08:30</td><td class="d">08:30</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">/season only</span></td></tr>
@@ -1454,7 +1455,7 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
       <div class="blk">
         <h2>Where the plists live</h2>
         <ul>
-          <li><code>projections/tools/com.bba.{nightly,marketreport,newspoll,newspush,weeklyxfp}.plist</code></li>
+          <li><code>projections/tools/com.bba.{nightly,marketreport,newspoll,newsarchive,newspush,weeklyxfp}.plist</code></li>
           <li><code>best-ball-draft/tools/com.bba.{standings,autoqueue}.plist</code></li>
           <li><code>dfs/tools/com.dfs.{sunday,monday}.plist</code></li>
         </ul>
@@ -1479,8 +1480,8 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
           <div class="tbl"><table>
             <thead><tr><th>Project</th><th>Health</th><th class="num">Tests</th></tr></thead>
             <tbody>
-              <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="projections">308</span></td></tr>
-              <tr><td><span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="sleeper">457</span></td></tr>
+              <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="projections">317</span></td></tr>
+              <tr><td><span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="sleeper">461</span></td></tr>
               <tr><td><span class="dot" style="--c:var(--dfs)"></span>DFS</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="dfs">559</span></td></tr>
               <tr><td><span class="dot" style="--c:var(--bb)"></span>Best Ball</td><td><code>python3 tools/preflight.py</code> · <code>GET /api/freshness</code> · <code>/api/stores/status</code></td><td class="num">none, by design</td></tr>
             </tbody>
