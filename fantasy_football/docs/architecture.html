@@ -329,6 +329,11 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
       </div>
     </section>
 
+    <p class="sec-title">New here, or just want the short version?</p>
+    <nav class="index" aria-label="Start here">
+      <a class="card plain" href="#start"><span class="nm">Start here →</span><span class="ds">Your week, what Claude will and won't do, the rules it follows, and where each thing is written down. One page, plain language.</span></a>
+    </nav>
+
     <p class="sec-title">Open a part</p>
     <nav class="index" aria-label="Parts">
       <a class="card" href="#projections" style="--c:var(--pj)"><span class="nm">Projections &amp; Analysis</span><span class="fd">projections/</span><span class="ds">Every source, the player-id table, the numbers, the Analysis page.</span></a>
@@ -347,6 +352,82 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
       <a class="card plain" href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq"><span class="nm">Fantasy HQ ↗</span><span class="ds">The phone dashboard (pinned Artifact): this week's lineups in all four leagues, each roster's needs and the waiver options that fill them, usage &amp; luck for trades and waivers, and the day's DFS builds, Classic and showdown. Fed by the Sunday and Tuesday tasks, <code>/sunday</code> and <code>/showdown</code>.</span></a>
     </nav>
   </main>
+
+  <!-- ─────────────────────────────── START HERE ─────────────────────────────── -->
+  <section data-view="start" style="--c:var(--accent)" hidden>
+    <a class="back" href="#">← The map</a>
+    <header class="dhead">
+      <span class="eyebrow">plain language · Central time</span>
+      <h1>Start here</h1>
+      <p class="lede">Your whole fantasy setup on one page: what runs by itself, what you do, the rules it follows, and where each thing is written down. Every other page on this map is the detail behind it.</p>
+    </header>
+
+    <div class="blk" style="margin-top:26px">
+      <h2>Your week</h2>
+      <div class="tbl frame"><table>
+        <thead><tr><th>Day</th><th>Claude does by itself</th><th>You do</th></tr></thead>
+        <tbody>
+          <tr><td>Tuesday</td><td>Waivers report at 14:00: who to claim in each league, and how much to bid</td><td>Make your claims <span class="pill warn">before Wed 02:11</span></td></tr>
+          <tr><td>Wed – Sat</td><td>Start/sit check at 09:00, and a notification only if a lineup should change</td><td>Nothing, unless notified</td></tr>
+          <tr><td>Thursday</td><td>Showdown lineups rebuilt at 18:25</td><td>Upload the DFS lineups you want</td></tr>
+          <tr><td>Sunday</td><td>Start/sit report at 10:50 · showdown rebuild at 18:25</td><td>Set your Sleeper lineups <span class="pill warn">before noon</span> · upload DFS lineups</td></tr>
+          <tr><td>Monday</td><td>DFS results graded · drift report at 10:30 (are the docs still right?) · showdown rebuild at 18:25</td><td>Read the DFS scorecard if you want</td></tr>
+        </tbody>
+      </table></div>
+      <p>Everything shows up in <a href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq">Fantasy HQ</a> on your phone. Exact times and every job are on <a href="#schedule">What runs by itself</a>. Tasks only run while the Claude app is open on the Mac mini.</p>
+    </div>
+
+    <div class="blk" style="margin-top:34px">
+      <h2>What Claude will and won't do</h2>
+      <ul>
+        <li><b>Will:</b> read your leagues, recommend lineups, waivers and trades, and build DFS lineups.</li>
+        <li><b>Will, only when you ask:</b> swap a starter who is officially Out before kickoff (<code>/inactives</code>). A check then proves every lineup is still full.</li>
+        <li><b>Won't:</b> add, drop, claim, trade, send a Sleeper message, enter a DFS contest, type a password, or push code.</li>
+      </ul>
+    </div>
+
+    <div class="blk" style="margin-top:34px">
+      <h2>The rules it follows</h2>
+      <div class="tbl frame"><table>
+        <thead><tr><th>Decision</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td>Start/sit</td><td>DraftKings player props first. LateRound's weekly rank only breaks near-ties. Never rest-of-season ranks.</td></tr>
+          <tr><td>Pickups and drops</td><td>Rest-of-season value. Fill this week's holes first, no IR adds, add before kickoff.</td></tr>
+          <tr><td>Injuries</td><td>A player who is Questionable but active stays in. Only a confirmed Out is swapped.</td></tr>
+          <tr><td>Trades</td><td>Judge the whole roster, not one week. Keep 4 healthy RBs. In dynasty, offer older players only to contenders.</td></tr>
+          <tr><td>DFS</td><td>Showdowns only. Five $1 game-script lineups, at most 2 per player. You upload.</td></tr>
+          <tr><td>LateRound</td><td>Kept for 2026. We grade our own projections against it each week, aiming to drop it in 2027.</td></tr>
+        </tbody>
+      </table></div>
+      <p>These live in Claude's memory, with the reason behind each one. To change one, tell Claude; it updates the memory and this table.</p>
+    </div>
+
+    <div class="blk" style="margin-top:34px">
+      <h2>Where each thing is written down</h2>
+      <div class="tbl frame"><table>
+        <thead><tr><th>Kind of thing</th><th>Where</th><th>Why there</th></tr></thead>
+        <tbody>
+          <tr><td>Your preferences and rules</td><td>Claude's memory</td><td>Loaded at the start of every session</td></tr>
+          <tr><td>How to do a job (start/sit, waivers, inactives, DFS)</td><td><code>.claude/commands/</code></td><td>One copy, versioned in git; the scheduled tasks call it</td></tr>
+          <tr><td>When things run</td><td>Scheduled tasks in the Claude app</td><td>Short wrappers: a time, plus which command to run</td></tr>
+          <tr><td>Facts true across the projects</td><td><code>CLAUDE.md</code></td><td>Read first in every session here</td></tr>
+          <tr><td>Measurements (what works, by how much)</td><td>Each project's README and code</td><td>Next to the code they measure</td></tr>
+          <tr><td>Rules a machine can check</td><td>Code, tests, the stop check, graders</td><td>Checked every time, not just remembered</td></tr>
+        </tbody>
+      </table></div>
+      <p>The idea: each fact is kept in one place, and the strongest one that can hold it. Code beats a written rule, and a written rule beats memory. The Monday drift report flags any doc that has fallen behind.</p>
+    </div>
+
+    <div class="blk" style="margin-top:34px">
+      <h2>If something looks wrong</h2>
+      <ul>
+        <li><b>A task seems stuck:</b> it is almost always waiting for a permission prompt. Open it in the Claude app and approve it, or set the task to Auto mode.</li>
+        <li><b>The report says "LateRound NOT recaptured":</b> log in to LateRound in Chrome. The report used the last capture.</li>
+        <li><b>No report arrived:</b> the Claude app was closed. It runs the missed task when it opens.</li>
+        <li><b>Anything else:</b> <a href="#health">Is anything broken?</a> has one health check per project.</li>
+      </ul>
+    </div>
+  </section>
 
   <!-- ─────────────────────────────── PROJECTIONS ─────────────────────────────── -->
   <section data-view="projections" style="--c:var(--pj)" hidden>
