@@ -16,6 +16,10 @@ What it checks:
                 "N tests, collected DATE" against `pytest --collect-only`
   launchd       the com.bba.* / com.dfs.* jobs the map names against the plists
                 installed in ~/Library/LaunchAgents, both directions
+  claude-tasks  the Claude tasks the map tags <span data-task="id"> against the app's
+                own task list: every RECURRING task that is on must be on the map, and
+                every task the map tags must exist and be on. One-off tasks are exempt.
+                The app's list is its private state file, so an unreadable one is SKIP
   dead-paths    full paths (`a/b.py`) in the CLAUDE.md files, DECISIONS.md files
                 and memory that resolve nowhere; a line that says the thing was
                 deleted, removed or moved is history, not drift
@@ -95,6 +99,36 @@ def check_launchd(root, agents):
     return found, []
 
 
+def task_state(app_dir):
+    """The Claude app's task list: [{id, enabled, cronExpression | fireAt}], or None.
+    Its location has an account and an org id in the path, so take the newest."""
+    import json
+    files = sorted(app_dir.glob('*/*/scheduled-tasks.json'), key=lambda p: p.stat().st_mtime)
+    if not files:
+        return None
+    try:
+        return json.loads(files[-1].read_text())['scheduledTasks']
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def check_claude_tasks(root, tasks):
+    mp = root / 'docs' / 'architecture.html'
+    if not mp.exists() or tasks is None:
+        return [], ["map or the Claude app's task list not present"]
+    tagged = set(re.findall(r'data-task="([^"]+)"', mp.read_text()))
+    by_id = {t['id']: t for t in tasks}
+    recurring_on = {t['id'] for t in tasks if t.get('enabled') and t.get('cronExpression')}
+    found = [f'Claude task {t} runs on a schedule but the map never tags it: add a row to '
+             f'the Claude tasks table on the schedule page of docs/architecture.html'
+             for t in sorted(recurring_on - tagged)]
+    found += [f'the map tags Claude task {t}, but ' +
+              ('no such task exists' if t not in by_id else 'it is off') +
+              ': remove its row, or turn it back on' for t in sorted(tagged)
+              if t not in by_id or not by_id[t].get('enabled')]
+    return found, []
+
+
 def docs_to_scan(root, memory):
     yield from (root / p for p in ['CLAUDE.md', 'docs/DECISIONS.md',
                                    'best-ball-draft/CLAUDE.md', 'best-ball-draft/docs/DECISIONS.md'])
@@ -147,9 +181,12 @@ def main(argv=None):
     ap.add_argument('--memory', type=Path, default=Path.home() /
                     '.claude/projects/-Users-jvonderhoff-Development-projects/memory')
     ap.add_argument('--launch-agents', type=Path, default=Path.home() / 'Library/LaunchAgents')
+    ap.add_argument('--claude-app', type=Path, default=Path.home() /
+                    'Library/Application Support/Claude/claude-code-sessions')
     a = ap.parse_args(argv)
     checks = [('test-counts', lambda: check_test_counts(a.root)),
               ('launchd', lambda: check_launchd(a.root, a.launch_agents)),
+              ('claude-tasks', lambda: check_claude_tasks(a.root, task_state(a.claude_app))),
               ('dead-paths', lambda: check_dead_paths(a.root, a.memory)),
               ('memory-index', lambda: check_memory_index(a.memory))]
     total = 0

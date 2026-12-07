@@ -98,3 +98,22 @@ def test_memory_index(tmp_path):
     assert any('gone.md' in f for f in found)
     assert any('orphan.md' in f for f in found)
     assert len(found) == 2
+
+
+def test_claude_tasks_both_directions(tmp_path):
+    root = make(tmp_path, '<span data-task="weekly">weekly</span> <span data-task="gone">gone</span>'
+                          ' <span data-task="paused">paused</span>')
+    tasks = [{'id': 'weekly', 'enabled': True, 'cronExpression': '0 9 * * 1'},
+             {'id': 'new-weekly', 'enabled': True, 'cronExpression': '0 9 * * 2'},
+             {'id': 'paused', 'enabled': False, 'cronExpression': '0 9 * * 3'},
+             {'id': 'one-off', 'enabled': True, 'fireAt': 1}]
+    found = drift.check_claude_tasks(root, tasks)[0]
+    assert len(found) == 3
+    assert any('new-weekly' in f and 'never tags' in f for f in found)
+    assert any('gone' in f and 'no such task' in f for f in found)
+    assert any('paused' in f and 'it is off' in f for f in found)
+
+
+def test_claude_tasks_skip_without_the_app_list(tmp_path):
+    root = make(tmp_path, '')
+    assert drift.check_claude_tasks(root, None) == ([], ["map or the Claude app's task list not present"])

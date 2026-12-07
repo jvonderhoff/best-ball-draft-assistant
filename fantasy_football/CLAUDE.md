@@ -162,7 +162,8 @@ goes to the user.
 
 **Drift between the docs and the code is found, not remembered**:
 `projections/.venv/bin/python tools/drift.py` checks the map's and READMEs' test counts,
-the launchd jobs the map names, dead paths in the CLAUDE.md, DECISIONS and memory files,
+the launchd jobs the map names, the Claude tasks the map tags (`<span data-task="…">`)
+against the ones that are on, dead paths in the CLAUDE.md, DECISIONS and memory files,
 and the memory index. Read-only; a chore list, not a gate, so it is not in the hook.
 Every test count on the map is tagged `<span data-tests="…">` so it can be checked.
 
