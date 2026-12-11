@@ -440,7 +440,7 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
         <div><dt>Runs</dt><dd>Locally only. Analysis page at <code>localhost:8100</code></dd></div>
         <div><dt>Stores</dt><dd><code>data/store.db</code> (ids, snapshots) · <code>data/analysis.db</code></dd></div>
         <div><dt>Keyed on</dt><dd><code>dk_player_id</code>, crosswalked to every other id</dd></div>
-        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="projections">323</span> tests</dd></div>
+        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="projections">324</span> tests</dd></div>
       </dl>
     </header>
 
@@ -1440,6 +1440,7 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
         <tr><td class="job"><span class="dot" style="--c:var(--bb)"></span><span data-task="playoff-odds-refresh">playoff-odds-refresh</span></td><td class="what">Rebuild DK playoff best-ball odds and players from the latest results, publish to <code>/playoff</code>, check prod serves them.</td><td class="d">23:45</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">/playoff on Render</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-outcome-check">fantasy-outcome-check</span></td><td class="what">Check the OUTCOMES, not the reports: every live league's lineup as set in Sleeper (no empty, bye or Out starter), prod's playoff odds newer than the last refresh, HQ's This week newer than its last refresh. <code>/outcome</code> &rarr; <code>sleeper/tools/outcome_check.py</code>. Read-only; notifies ONLY on red.</td><td class="d">11:30</td><td class="d off">·</td><td class="d">11:30</td><td class="d off">·</td><td class="d">11:30</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">phone, on red only</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--bb)"></span><span data-task="playoff-odds-refresh-tuesday">playoff-odds-refresh-tuesday</span></td><td class="what">The same refresh, picking up Monday night and next week's lines.</td><td class="d off">·</td><td class="d off">·</td><td class="d">09:00</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">/playoff on Render</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span><span data-task="fantasy-model-lab">fantasy-model-lab</span></td><td class="what">Test ONE usage-model idea from <code>projections/research/BACKLOG.md</code>, tuned on 2017-22 and read held out (<code>backtest_usage_model.py --set</code>, <code>usage_vs_market_lr.py --set</code>). <code>/modellab</code>. Proposes a passing change and ASKS; never changes a default unasked.</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d">10:00</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">phone, every run</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--accent)"></span><span data-task="fantasy-weekly-drift">fantasy-weekly-drift</span></td><td class="what">Run <code>tools/drift.py</code>: where the docs, this map and memory stopped describing the code, including this table against the tasks that are on. Read-only.</td><td class="d off">·</td><td class="d">10:30</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill ok">no</span></td></tr>
       </tbody>
     </table></div>
@@ -1481,7 +1482,7 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
           <div class="tbl"><table>
             <thead><tr><th>Project</th><th>Health</th><th class="num">Tests</th></tr></thead>
             <tbody>
-              <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="projections">323</span></td></tr>
+              <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="projections">324</span></td></tr>
               <tr><td><span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="sleeper">473</span></td></tr>
               <tr><td><span class="dot" style="--c:var(--dfs)"></span>DFS</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="dfs">564</span></td></tr>
               <tr><td><span class="dot" style="--c:var(--bb)"></span>Best Ball</td><td><code>python3 tools/preflight.py</code> · <code>GET /api/freshness</code> · <code>/api/stores/status</code></td><td class="num">none, by design</td></tr>
