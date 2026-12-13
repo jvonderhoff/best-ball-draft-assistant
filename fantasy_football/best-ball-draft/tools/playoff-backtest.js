@@ -49,6 +49,20 @@ const format = { ...Rec.PRESETS[preset] };
 if (args.objective === 'pfinal') format.payouts = [];
 
 const file = JSON.parse(fs.readFileSync(path.join(DATA, `${season}.json`)));
+// --ppg-trim w (2026-12-13, harness only): each player's ppg moves w of the way to
+// his mean WITHOUT his single best game, rescaled so each position's average is
+// unchanged. Tests whether one outlier game (Hubbard's 44, McMillan's 45) is
+// overvalued; needs dk_ppg_trim in the data (build_playoff_backtest.py).
+const TRIM = parseFloat(args['ppg-trim'] || '0');
+if (TRIM) {
+  const ps = file.players.players, scope = p => p.avail && p.dk_ppg >= 6 && p.dk_ppg_trim != null;
+  const scale = {};
+  for (const pos of ['QB', 'RB', 'WR', 'TE']) {
+    const xs = ps.filter(p => p.pos === pos && scope(p));
+    scale[pos] = xs.reduce((a, p) => a + p.dk_ppg, 0) / Math.max(1e-9, xs.reduce((a, p) => a + p.dk_ppg_trim, 0));
+  }
+  for (const p of ps) if (p.dk_ppg_trim != null && scale[p.pos]) p.dk_ppg = (1 - TRIM) * p.dk_ppg + TRIM * p.dk_ppg_trim * scale[p.pos];
+}
 const ctx = Sim.build(file.bracket, file.players);
 const P = ctx.players.length, R = Sim.ROUNDS.length;
 
