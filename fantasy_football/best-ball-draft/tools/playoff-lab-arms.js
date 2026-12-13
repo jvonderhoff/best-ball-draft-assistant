@@ -111,6 +111,21 @@ module.exports = {
   // Wider candidate list (ledger 20): recommend() scores only the C players nearest
   // ADP (the page uses 20). Replaying seeds 560-569, 22 of 120 control picks came
   // from ADP ranks 14-19 of the 20, mostly in rounds 9-12: the cut binds late.
+  // Bye boost (ledger 22, 2026-12-13): pFinal x (1 + b x P(his team has a bye)).
+  // 2016-25 January brackets expected 10.2 Super Bowl trips from bye teams and 14
+  // happened. P(bye) = share of the simulated seasons with the team as a 1 seed
+  // (mid-season files), or its real seed (January files).
+  byeboost: (b = 0.5) => {
+    const cache = new WeakMap();
+    const pBye = ctx => {
+      if (cache.has(ctx)) return cache.get(ctx);
+      const out = {}, ss = ctx.seasons ? ctx.seasons.map(x => x.seeds) : [ctx.seeds];
+      for (const sd of ss) for (const c of ['AFC', 'NFC']) out[sd[c][0]] = (out[sd[c][0]] || 0) + 1 / ss.length;
+      cache.set(ctx, out);
+      return out;
+    };
+    return { rank: (res, st) => { const pb = pBye(st.ctx); return byScore(res, r => r.pFinal * (1 + b * (pb[st.P[r.idx].team] || 0))); } };
+  },
   cands: (C = 40) => ({ key: 'cands' + C, rec: { candidates: C } }),
 
   // Four teams only (ledger 25, the user's theory 2026-11-29): my roster draws from
