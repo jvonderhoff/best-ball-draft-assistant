@@ -250,7 +250,12 @@
    * an opponent one over a cap; that roster is not scored as mine. */
   function recommend(ctx, worlds, adp, field, format, board, opts = {}) {
     const method = opts.method || 'redraft';
-    const C = opts.candidates || 20, noise = opts.noise ?? 6;
+    // 40 candidates once the field is set (January), 20 before (2026-12-13, the
+    // user's call): on real postseasons 40 led at every stage on January files
+    // (round 1 +3.3 se 2.8, round 2 +2.0 se 1.1, final +0.38 se 0.36, 120 drafts)
+    // and was flat mid-season; under 2 se, so not proven. 40 costs ~2x per pick,
+    // which is why it waits for January. docs/PLAYOFF_LAB.md #20.
+    const C = opts.candidates || (ctx.seedsFinal ? 40 : 20), noise = opts.noise ?? 6;
     // Swap scores each candidate with 2 rosters, not 6, so it affords more completions.
     const M = opts.completions || (method === 'swap' ? 8 : 3);
     const taken = new Set(board.taken);
