@@ -583,13 +583,30 @@ async function refresh() {
   const opts = { allow: av.size ? i => !av.has(S.ctx.players[i].team) : undefined,
     include: stackInclude(new Set(board.taken)) };
   if (Pool.ok) { recParallel(token, f, board, [...av], opts.include, t0); return; }
-  const runs = [PlayoffRec.recommend(S.ctx, S.worlds, S.adp, S.field, f, board, { ...opts, completions: 3, seed: 1000 })];
+  // January (seeds final): screen 40 on seed 1000, focus the rest on the best 20
+  // (PlayoffRec.recommendFocused, PLAYOFF_LAB #27). Before then 20, unfocused.
+  let runs;
+  if (S.ctx.seedsFinal) {
+    const first = PlayoffRec.recommend(S.ctx, S.worlds, S.adp, S.field, f, board, { ...opts, completions: 1, seed: 1000 });
+    opts.only = focusSet(first, opts.include);
+    runs = [keepOnly(first, opts.only), PlayoffRec.recommend(S.ctx, S.worlds, S.adp, S.field, f, board, { ...opts, completions: 2, seed: 1001 })];
+  } else runs = [PlayoffRec.recommend(S.ctx, S.worlds, S.adp, S.field, f, board, { ...opts, completions: 3, seed: 1000 })];
   const out = PlayoffRec.mergeRuns(runs);
   const sv = survivalFor(f, board, out);
   renderRecs(out, f, performance.now() - t0, sv);
   // Not awaited: a live draft's poll loop awaits refresh() and must keep polling.
   refine(token, f, board, opts, runs, sv, t0);
 }
+
+/* The focus stage (PLAYOFF_LAB #27): the screen run's best FOCUS_KEEP, plus any
+ * build-around players, so those still show a value. */
+const FOCUS_KEEP = 20;
+function focusSet(first, include) {
+  const only = new Set(first.results.slice(0, FOCUS_KEEP).map(r => r.idx));
+  for (const i of include || []) if (first.results.some(r => r.idx === i)) only.add(i);
+  return only;
+}
+function keepOnly(run, only) { return { ...run, results: run.results.filter(r => only.has(r.idx)) }; }
 
 /* Keep adding one simulated draft at a time (seeds 1000, 1001, ...) until
  * REFINE_TO, re-drawing every 3, so the table shows at the backtest's 3 and then
@@ -618,8 +635,18 @@ async function recParallel(token, f, board, avoid, include, t0) {
     renderRecs(out, f, performance.now() - t0, sv);
   };
   try {
-    await Promise.all(Array.from({ length: REFINE_TO }, (_, k) =>
-      poolJob(token, { type: 'rec', format: f, board, avoid, include, seed: 1000 + k }).then(d => {
+    // January: seed 1000 screens all 40 alone, then the rest score only its best
+    // 20 (focusSet). Same seeds as unfocused, so a kept player's numbers match.
+    let only;
+    if (S.ctx.seedsFinal) {
+      const d = await poolJob(token, { type: 'rec', format: f, board, avoid, include, seed: 1000 });
+      if (!d || token !== S.recToken) return;
+      const set = focusSet(d.run, include);
+      only = [...set];
+      runs.set(1000, keepOnly(d.run, set));
+    }
+    await Promise.all(Array.from({ length: REFINE_TO }, (_, k) => k).filter(k => !runs.has(1000 + k)).map(k =>
+      poolJob(token, { type: 'rec', format: f, board, avoid, include, seed: 1000 + k, only }).then(d => {
         if (!d || token !== S.recToken) return;
         runs.set(1000 + k, d.run);
         if (runs.size >= 3 && (runs.size % 3 === 0 || runs.size === REFINE_TO)) draw();

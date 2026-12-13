@@ -266,7 +266,8 @@
     const avail = ctx.players.map((p, i) => i).filter(i => !taken.has(i) && adp[i] > 0 && ctx.players[i].avail
       && canTake(ctx, format, mineNow, i) && (!opts.allow || opts.allow(i)));
     avail.sort((a, b) => adp[a] - adp[b]);
-    const cands = avail.slice(0, C);
+    // opts.only: score just these (recommendFocused's second stage), not the ADP cut.
+    const cands = opts.only ? avail.filter(i => opts.only.has(i)) : avail.slice(0, C);
     // opts.include: players to score even below the ADP cut (the page's "build
     // around" teams), so a stack player shows his value and cost, not a blank.
     if (opts.include) {
@@ -347,6 +348,24 @@
    * (markTies). Measured 2026-11-24 on an empty board, dk-12, synthetic ADP:
    * the page's 3-completion run put Parker Washington first; 48 completions put
    * him 11th (0.39% vs Allen 0.55%, Walker 0.54%, Burrow 0.52%, se ~0.03). */
+  /* Screen, then focus (2026-12-13, PLAYOFF_LAB #27): score every candidate on
+   * the first `screen` completions, keep the best `keep`, and spend the rest of
+   * the M completions on those alone. The completions are the same seeds as one
+   * full run, so a kept player's numbers are exactly what the full run gives him;
+   * only who gets the later completions changes. Dropped players are left out of
+   * the result: their one-completion numbers are noisier than the kept ones'. */
+  function recommendFocused(ctx, worlds, adp, field, format, board, opts = {}, screen = 1, keep = 20) {
+    const M = opts.completions || 3, seed = opts.seed ?? 1000;
+    const first = recommend(ctx, worlds, adp, field, format, board, { ...opts, completions: screen, seed });
+    if (M <= screen || first.results.length <= keep) {
+      return M <= screen ? first : mergeRuns([first, recommend(ctx, worlds, adp, field, format, board,
+        { ...opts, only: new Set(first.results.map(r => r.idx)), completions: M - screen, seed: seed + screen })]);
+    }
+    const only = new Set(first.results.slice(0, keep).map(r => r.idx));
+    const rest = recommend(ctx, worlds, adp, field, format, board, { ...opts, only, completions: M - screen, seed: seed + screen });
+    return mergeRuns([{ ...first, results: first.results.filter(r => only.has(r.idx)) }, rest]);
+  }
+
   function mergeRuns(runs, tieRatio) {
     const acc = new Map();
     let m = 0;
@@ -596,7 +615,7 @@
     return out.sort((x, y) => y.pMeet - x.pMeet);
   }
 
-  const api = { PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, seatOfPick, conflicts };
+  const api = { PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);

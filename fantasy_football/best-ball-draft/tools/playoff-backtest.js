@@ -42,6 +42,10 @@ const CANDS = parseInt(args.candidates || '14', 10);
 // 2026-11-19), so pass it to compare with them.
 const COMPS = args.completions ? parseInt(args.completions, 10) : undefined;
 const METHOD = args.method || 'redraft';
+// --focus k (2026-12-13, PLAYOFF_LAB #27): recommendFocused, the screen-then-focus
+// pick: every candidate on the first completion, the best k on the rest.
+const FOCUS = parseInt(args.focus || '0', 10);
+const recFn = (...a) => FOCUS ? Rec.recommendFocused(...a, 1, FOCUS) : Rec.recommend(...a);
 const format = { ...Rec.PRESETS[preset] };
 // --objective pfinal drops the preset's payout ladder, so the recommender ranks
 // by P(final) instead of EV (recommend() switches on payouts.length). Added to
@@ -118,7 +122,7 @@ for (let d = FROM; d < FROM + DRAFTS; d++) {
     let choice;
     if (s === mySeat) {
       const allow = Rec.rosterRule(RULE, ctx, format, WC, rosters[mySeat]);
-      const out = Rec.recommend(ctx, worlds, adp, field, format, { mySeat, rosters, taken, nextPick: pick },
+      const out = recFn(ctx, worlds, adp, field, format, { mySeat, rosters, taken, nextPick: pick },
         { candidates: CANDS, completions: COMPS, method: METHOD, allow, room: model });
       // A rule that leaves no candidate falls back to the unruled pick (counted).
       if (out.results.length) {
@@ -132,7 +136,7 @@ for (let d = FROM; d < FROM + DRAFTS; d++) {
         }
         choice = res[0].idx;
       }
-      else { ruleFallbacks++; choice = Rec.recommend(ctx, worlds, adp, field, format, { mySeat, rosters, taken, nextPick: pick },
+      else { ruleFallbacks++; choice = recFn(ctx, worlds, adp, field, format, { mySeat, rosters, taken, nextPick: pick },
         { candidates: CANDS, completions: COMPS, method: METHOD, room: model }).results[0].idx; }
     } else {
       const one = Rec.completeBoard(ctx, adp, rosters, taken, pick, { ...format, rounds: Math.ceil(pick / 6) }, rng, 6, undefined, styles);

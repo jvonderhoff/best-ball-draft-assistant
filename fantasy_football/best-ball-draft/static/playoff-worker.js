@@ -17,7 +17,7 @@
  *   {type:'adp', adp}                       new ADP; the field is dropped
  *   {type:'buildField', format}             -> {field}; also kept here
  *   {type:'field', field}                   a field built by another worker
- *   {type:'rec', format, board, avoid:[team], include:[idx], seed} -> {run}
+ *   {type:'rec', format, board, avoid:[team], include:[idx], seed, only?:[idx]} -> {run}
  */
 'use strict';
 let ctx = null, worlds = null, adp = null, field = null;
@@ -46,6 +46,7 @@ self.onmessage = e => {
       const run = PlayoffRec.recommend(ctx, worlds, adp, field, m.format, m.board, {
         allow: av.size ? i => !av.has(ctx.players[i].team) : undefined,
         include: m.include, completions: 1, seed: m.seed,
+        only: m.only ? new Set(m.only) : undefined,   // the focus stage (recommendFocused)
       });
       self.postMessage({ id: m.id, run });
     } else {
