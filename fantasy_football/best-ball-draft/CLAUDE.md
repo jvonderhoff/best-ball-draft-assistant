@@ -193,6 +193,10 @@ old on 2026-08-20 (a receiver at ADP 78 against DK's 113) and 109.7h old on 2026
 (Gadsden II at 178 against 184.4). Neither was visible from the server side, because
 from the server side nothing was wrong.
 
+**Outside DK's draft season (`DRAFT_SEASON` in preflight, Feb 1 - Sep 14) that check
+and `DK pool / ADP` print SKIP**, because DK closes the draft group (its pool endpoint
+answers 403) and neither can refresh. `--draft-season` forces them back on.
+
 ```bash
 python3 tools/refresh-seed.py                    # refresh it, validate it, then commit
 ```

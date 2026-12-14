@@ -39,14 +39,35 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 
 PROD = 'https://best-ball-draft-assistant.onrender.com'
 SEED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     'app', 'data', 'player_cache.json')
 
-OK, WARN, FAIL = 'OK  ', 'WARN', 'FAIL'
+OK, WARN, FAIL, SKIP = 'OK  ', 'WARN', 'FAIL', 'SKIP'
 _results: list[tuple[str, str, str]] = []
+
+# DK's regular-season best-ball drafts run from late winter until week-1 kickoff.
+# Outside that window DK closes the draft group and its pool endpoint answers 403
+# (measured 2026-12-14: draft group 146136, pool last fetched 2026-09-08), so the pool
+# CANNOT refresh and neither can the committed seed. The two checks that FAIL on that
+# would then fail every day until next season, and a check that is red for three
+# months trains everyone to ignore the whole report — including the playoff lines,
+# which are live in December. Outside the window they print SKIP instead.
+# `--draft-season` forces them back on, e.g. if DK opens drafts early.
+DRAFT_SEASON = ((2, 1), (9, 14))   # (month, day), inclusive
+
+
+def in_draft_season(today: date | None = None) -> bool:
+    d = today or date.today()
+    return DRAFT_SEASON[0] <= (d.month, d.day) <= DRAFT_SEASON[1]
+
+
+def _offseason_note() -> str:
+    (m1, d1), (m2, d2) = DRAFT_SEASON
+    return (f'offseason — DK best-ball drafts run {m1}/{d1}-{m2}/{d2}, so this cannot '
+            'refresh until then (--draft-season to check anyway)')
 
 
 def check(level: str, name: str, detail: str) -> None:
@@ -58,7 +79,7 @@ def get(target: str, path: str):
         return json.load(r)
 
 
-def check_freshness(target: str) -> dict:
+def check_freshness(target: str, offseason: bool = False) -> dict:
     """Every row of /api/freshness, with the pool called out separately.
 
     The pool gets its own line because it is the only source that refreshes on its
@@ -68,7 +89,10 @@ def check_freshness(target: str) -> dict:
     items = {i['label'].strip(): i for i in d['items']}
 
     pool = items.get('DK pool / ADP')
-    if pool:
+    if pool and offseason and pool['state'] != 'ok':
+        check(SKIP, 'DK pool / ADP', f"{pool['age_hours']}h old, {pool['rows']} players — "
+                                     + _offseason_note())
+    elif pool:
         lvl = {'ok': OK, 'stale': FAIL}.get(pool['state'], WARN)
         # Note the self-healing, because otherwise it reads as a flaky check: the seed
         # comparison below calls /api/players, which trips the 6h TTL and kicks off the
@@ -285,7 +309,10 @@ def main() -> int:
     ap.add_argument('--target', default=os.environ.get('DRAFT_APP_URL', PROD))
     ap.add_argument('--playoff', action='store_true',
                     help='also check the playoff best-ball inputs (before a /playoff draft)')
+    ap.add_argument('--draft-season', action='store_true',
+                    help='run the DK pool and seed-age checks even outside DRAFT_SEASON')
     args = ap.parse_args()
+    offseason = not (args.draft_season or in_draft_season())
 
     print(f'preflight: {args.target}\n')
     # check_freshness runs first and hands over the pool timestamp: the seed check
@@ -293,8 +320,12 @@ def main() -> int:
     items = {}
     for fn in (check_freshness, check_stores, check_serving_seed, check_seed_age):
         try:
-            if fn is check_seed_age:
+            if fn is check_seed_age and offseason:
+                check(SKIP, 'seed age', _offseason_note())
+            elif fn is check_seed_age:
                 fn()          # local working tree, not the deployed target
+            elif fn is check_freshness:
+                items = fn(args.target, offseason) or {}
             elif fn is check_serving_seed:
                 pool = (items or {}).get('DK pool / ADP') or {}
                 fn(args.target, pool.get('updated_at'))
@@ -316,7 +347,9 @@ def main() -> int:
 
     fails = sum(1 for l, _, _ in _results if l == FAIL)
     warns = sum(1 for l, _, _ in _results if l == WARN)
-    print(f'\n{"FAIL" if fails else "PASS"} — {fails} failing, {warns} worth a look')
+    skips = sum(1 for l, _, _ in _results if l == SKIP)
+    print(f'\n{"FAIL" if fails else "PASS"} — {fails} failing, {warns} worth a look'
+          + (f', {skips} skipped (offseason)' if skips else ''))
     if fails:
         print('Do not draft against this until it is resolved.')
     return 1 if fails else 0
