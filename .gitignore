@@ -35,6 +35,9 @@ best-ball-extension/players.js
 !**/.claude/commands/
 !**/.claude/agents/
 !**/.claude/settings.json
+# The root .claude/ belongs to the umbrella folder, not this repo (its /brief command
+# is not fantasy work), so its commands stay local too.
+/.claude/commands/
 
 # Nested repos — these have their own .git and are versioned independently.
 # Without these lines they show as permanently untracked directories in every
