@@ -17,7 +17,7 @@ two ordinary lineups at $2-5 (Step 1) only when the user asks for them by name
 whether tonight is two at $2-5 instead of the scripts, never both. A double-up
 is a different ladder and always takes Step 1.
 
-If no ids are given, find the game's draft group with `cli.py slates`, list
+If no ids are given, find the game's draft group with `cli.py slates --min-games 0` (it defaults to 10 games, which hides every showdown), list
 candidates with `cli.py --draftgroup <dg> contests` (the flag is global: it goes
 BEFORE the subcommand, and after it argparse refuses it), suggest $1 contests
 for the scripts, and ask which, rather than guessing. **Lean single entry and
