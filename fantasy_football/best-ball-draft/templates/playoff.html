@@ -799,6 +799,11 @@ function renderRecs(out, f, ms, sv) {
   const shown = out.results.slice(0, 12);
   const vary = varyPick(shown);
   const nTie = shown.filter(r => r.tie).length;
+  // "vs top": the value the ≈ mark is computed on (markTies on out.key), as a share
+  // of the top row's -- the review's and Build around's number. Display only: the
+  // order and the ≈ marks are recommend()'s, untouched.
+  const top = out.results[0];
+  const share = r => top && top[out.key] > 0 ? r[out.key] / top[out.key] : 0;
   const nextCell = i => {
     if (!sv) return '<td class="n">—</td>';
     const x = sv.left[i];
@@ -818,6 +823,7 @@ function renderRecs(out, f, ms, sv) {
       <td class="n full${o.bye >= 0.3 ? ' warn' : ''}">${pct(o.bye, 0)}</td>${nextCell(r.idx)}
       <td class="n full${o.make < 0.5 ? ' bad' : ''}">${pct(o.make, 0)}</td><td class="n full">${o.games.toFixed(2)}</td>
       <td class="n full">${pct(r.pR[0])}</td><td class="n full">${pct(r.pR[1], 2)}</td><td class="n">${pct(r.pFinal, 2)}</td>
+      <td class="n${share(r) < 0.6 ? ' warn' : ''}" title="his value as a share of the top pick's: 100% costs nothing, 60% gives up 40% of it">${pct(share(r), 0)}</td>
       <td class="n full">${evMode ? '$' + r.ev.toFixed(2) : pct(r.pWin, 3)}</td></tr>`;
   }).join('');
   const steady = out.m >= REFINE_TO
@@ -830,9 +836,11 @@ function renderRecs(out, f, ms, sv) {
     <th class="n full" title="P(his team makes the playoffs)">In</th>
     <th class="n full" title="His team's expected playoff games">G</th>
     <th class="n full" title="P(win your round-1 pod)">Rd 1</th><th class="n full" title="P(win round 1 and 2)">Rd 2</th>
-    <th class="n" title="P(reach the final)">Final</th><th class="n full">${evMode ? 'EV' : 'P(1st)'}</th></tr>${rows}</table>
+    <th class="n" title="P(reach the final)">Final</th>
+    <th class="n" title="his value as a share of the top pick's: 100% costs nothing, 60% gives up 40% of it">vs top</th><th class="n full">${evMode ? 'EV' : 'P(1st)'}</th></tr>${rows}</table>
     <div class="msg simple-only">Top row is the pick. <b>≈</b> any of these is about as good.
     ${vary ? '<b>◆ vary</b> the tied pick your other entries use least. ' : ''}<b>Wk1</b> his chance to play wild-card week. <b>Next</b> his chance to still be there at your next pick${sv ? ` (#${sv.next})` : ''}.
+    <b>vs top</b> his value as a share of the top pick's: going off the top costs the gap.
     Filled team chips are teams already on your roster.</div>${stackTable(out, nextCell, myTeams)}
     <div class="msg full">Each row assumes you take him now and ADP drafts every remaining pick, yours included.
     Same simulated postseasons for every row, so differences are paired.
