@@ -144,6 +144,17 @@ Cross-check anyone it names against the beat feed before benching them:
 grep -i "<surname>" projections/data/nightly-latest.txt
 ```
 
+## Then: CHECK BEFORE LOCK
+
+A league prints `CHECK BEFORE LOCK` only when something moved for THIS lineup (the snap
+watch, `leagues/watch.py`): a starter who is Questionable, DNP or Limited in this week's
+practice report, or changed status since the ranks were read (`!!` = likely out or fewer
+snaps), and a bench player whose bigger-role teammate is Out ("more work?"). Put each row
+under that league's table as one line. A `!!` starter is a swap to name, with the bench
+player who takes the slot; a `!` is "check Friday's report / inactives". A bench
+"more work?" is never a swap on its own: the market reprices him by Sunday, so it is a
+reason to re-run, not to start him now. No section, no line.
+
 ## Then: which CLOSE calls are really close
 
 The `CLOSE` list is inside 2.0 points, and two of those points are not equally solid.
