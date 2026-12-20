@@ -110,6 +110,12 @@ build (a double-up); build that FIRST so the cap is spent on it. A tournament la
   `--out` is for news DK has not marked yet. A from-scratch rebuild for Skyler
   Bell (BUF @ MIN, 2026-11-09) also traded away the Bills DST the Cook-captain
   script was built on; the winner was Cook captain with the Bills DST.
+  Its **drift** block then compares each lineup (as it stands after the swaps)
+  against the props the build archived: proj and ceiling before -> after, the
+  players who moved it, and `<-- MOVED` on any lineup that moved 4+ pts
+  (`--drift-flag` changes that), plus the board's biggest movers, marked
+  `(in none)` when no lineup holds them. Report the MOVED lineups and the
+  amount; it never rebuilds, and rebuilding is the user's call.
 
 ## Step 3 — the dashboard
 
