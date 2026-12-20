@@ -210,6 +210,8 @@ def save_pool(draft_group: str, joined: dict) -> bool:
     m = _pool_mirror()
     day = time.strftime('%Y-%m-%d', time.gmtime())
     m[f'{draft_group}|{day}'] = {'joined': joined, 'fetched_at': time.time()}
+    if _pools_cache['rows'] is not None:
+        _pools_cache['rows'][(str(draft_group), day)] = (time.time(), joined)
     try:
         POOL_MIRROR.write_text(json.dumps(m))
     except OSError:
@@ -217,13 +219,44 @@ def save_pool(draft_group: str, joined: dict) -> bool:
     return durable
 
 
+# The saved pools and drafts, kept in memory like the payload (2026-12-20, Neon's
+# 5 GB transfer used up on 2026-12-19). Every write in this process updates the
+# copy, so it is never behind its own saves; it re-reads Postgres every
+# _LISTS_TTL_S to pick up a write that reached another instance. Nothing in the
+# app writes these tables except save_pool / save_draft below. Callers only read.
+_LISTS_TTL_S = 600
+_pools_cache = {'rows': None, 'at': 0.0}    # (draft_group, day) -> (fetched_at, joined)
+_drafts_cache = {'data': None, 'at': 0.0}   # draft_id -> rec
+
+
+def _pools() -> tuple:
+    """({(draft_group, day): (fetched_at, joined)}, source), or (None, None) when
+    Postgres has never answered this process."""
+    from app import playoff_store
+    now = time.time()
+    if _pools_cache['rows'] is not None and now - _pools_cache['at'] < _LISTS_TTL_S:
+        return _pools_cache['rows'], 'postgres'
+    got = playoff_store.load_pools()
+    if got is not None:
+        _pools_cache.update(rows={(dg, d): (at, j) for dg, d, at, j in got}, at=now)
+        return _pools_cache['rows'], 'postgres'
+    if _pools_cache['rows'] is not None:
+        _pools_cache['at'] = now          # store down: keep serving the copy, retry later
+        return _pools_cache['rows'], 'postgres (cached; store unreachable)'
+    return None, None
+
+
 def load_pool(draft_group: str | None = None, day: str | None = None):
     """(joined, fetched_at, draft_group, day, source) for the newest saved pool
-    matching, or None. Postgres first: the mirror may be another instance's."""
-    from app import playoff_store
-    got = playoff_store.load_pool(draft_group, day)
-    if got:
-        return (*got, 'postgres')
+    matching, or None. Postgres first (through the copy above): the mirror may be
+    another instance's."""
+    rows, source = _pools()
+    if rows:
+        hit = max(((at, j, dg, d) for (dg, d), (at, j) in rows.items()
+                   if not (draft_group and dg != str(draft_group)) and not (day and d != day)),
+                  key=lambda r: r[0], default=None)
+        if hit:
+            return hit[1], hit[0], hit[2], hit[3], source
     best = None
     for k, v in _pool_mirror().items():
         dg, d = k.split('|', 1)
@@ -235,10 +268,10 @@ def load_pool(draft_group: str | None = None, day: str | None = None):
 
 
 def list_pools() -> list:
-    from app import playoff_store
-    got = playoff_store.list_pools()
-    if got:
-        return got
+    rows, _ = _pools()
+    if rows:
+        return sorted(({'draft_group': dg, 'day': d, 'fetched_at': at, 'players': len(j.get('players', []))}
+                       for (dg, d), (at, j) in rows.items()), key=lambda r: -r['fetched_at'])
     rows = [{'draft_group': k.split('|')[0], 'day': k.split('|')[1], 'fetched_at': v['fetched_at'],
              'players': len(v['joined'].get('players', []))} for k, v in _pool_mirror().items()]
     return sorted(rows, key=lambda r: -r['fetched_at'])
@@ -262,6 +295,8 @@ def save_draft(draft_id: str, rec: dict) -> bool:
     durable = playoff_store.save_draft(draft_id, rec)
     m = _drafts_mirror()
     m[str(draft_id)] = rec
+    if _drafts_cache['data'] is not None:
+        _drafts_cache['data'][str(draft_id)] = rec
     try:
         DRAFTS_MIRROR.write_text(json.dumps(m))
     except OSError:
@@ -273,7 +308,14 @@ def load_drafts() -> tuple:
     """({draft_id: rec}, source). Postgres first: the mirror may be another
     instance's, or a dev machine's."""
     from app import playoff_store
+    now = time.time()
+    if _drafts_cache['data'] is not None and now - _drafts_cache['at'] < _LISTS_TTL_S:
+        return dict(_drafts_cache['data']), 'postgres'
     got = playoff_store.load_drafts()
     if got is not None:
-        return got, 'postgres'
+        _drafts_cache.update(data=got, at=now)
+        return dict(got), 'postgres'
+    if _drafts_cache['data'] is not None:
+        _drafts_cache['at'] = now
+        return dict(_drafts_cache['data']), 'postgres (cached; store unreachable)'
     return _drafts_mirror(), 'disk'

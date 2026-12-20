@@ -175,6 +175,32 @@ def load_pool(draft_group: str | None = None, day: str | None = None):
         conn.close()
 
 
+def load_pools():
+    """[(draft_group, day, fetched_at epoch, joined)] for every row, newest first
+    (200 at most); None if unreachable. One read for playoff.py's in-memory copy,
+    which answers load_pool and list_pools from it (2026-12-20, Neon transfer)."""
+    conn = _conn()
+    if not conn:
+        return None
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(_POOL_DDL)
+            cur.execute("SELECT draft_group, day::text, EXTRACT(EPOCH FROM fetched_at), payload "
+                        "FROM playoff_pools ORDER BY fetched_at DESC LIMIT 200")
+            out = []
+            for dg, day, at, payload in cur.fetchall():
+                try:
+                    out.append((dg, day, float(at), json.loads(payload)))
+                except ValueError:
+                    continue
+            return out
+    except Exception as e:
+        _log.warning(f'[playoff-store] load_pools failed: {e!r}')
+        return None
+    finally:
+        conn.close()
+
+
 def list_pools():
     """[{draft_group, day, fetched_at, players}] newest first; None if unreachable."""
     conn = _conn()
