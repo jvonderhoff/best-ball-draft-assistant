@@ -8,7 +8,15 @@
       "Bash(git reset --hard*)",
       "Bash(git reset * --hard*)",
       "Bash(rm *drafts.db*)",
-      "Bash(rm *store.db*)"
+      "Bash(rm *store.db*)",
+      "Edit(/tools/check_rules.py)",
+      "Edit(/tools/test_check_rules.py)",
+      "Edit(/tools/drift.py)",
+      "Edit(/tools/test_drift.py)",
+      "Edit(/tools/hooks/**)",
+      "Edit(/evals/*/grade.py)",
+      "Edit(/evals/*/test_grade.py)",
+      "Edit(/.claude/settings*.json)"
     ]
   },
   "hooks": {
