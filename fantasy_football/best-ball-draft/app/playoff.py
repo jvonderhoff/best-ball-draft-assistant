@@ -76,22 +76,55 @@ def validate(payload: dict) -> str | None:
     return None
 
 
+# The payload, kept in memory (2026-12-20). Until then every request read the
+# whole ~0.9 MB row from Postgres, and /playoff polls /api/playoff/board every
+# 3-6 s through a live draft: ~1 GB an hour, which used up Neon's 5 GB monthly
+# transfer on 2026-12-19 and leaves the app unable to reach its database. Now a
+# request asks Postgres only when the row was written (a few bytes), at most once
+# per _CACHE_CHECK_S, and pulls the payload only when that changed -- so a publish
+# that reached another instance (a deploy overlap) still shows up here within a
+# minute. Callers only read the payload; nothing may mutate it.
+_cache = {'payload': None, 'stamp': None, 'checked': 0.0}
+_CACHE_CHECK_S = 60
+
+
 def store(payload: dict) -> dict:
     from app import playoff_store
     payload = {**payload, 'uploaded_at': time.time()}
     durable = playoff_store.save(payload)
     MIRROR.write_text(json.dumps(payload))
+    # Postgres stamps its own uploaded_at; re-read it on the next check rather than
+    # guess, so the cache keeps this payload but compares against the stored stamp.
+    _cache.update(payload=payload if durable else None, stamp=None, checked=0.0)
+    if durable:
+        _cache['stamp'] = playoff_store.uploaded_at()
+        _cache['checked'] = time.time()
     return {'durable': durable, 'uploaded_at': payload['uploaded_at']}
 
 
 def load() -> tuple[dict | None, str]:
     """(payload, source). Postgres when reachable -- the mirror may be another
-    instance's leftover -- else the disk mirror, else nothing."""
+    instance's leftover -- else the disk mirror, else nothing. Postgres is read
+    through the in-memory copy above."""
     from app import playoff_store
+    now = time.time()
+    if _cache['payload'] is not None and now - _cache['checked'] < _CACHE_CHECK_S:
+        return _cache['payload'], 'postgres'
+    if _cache['payload'] is not None:
+        stamp = playoff_store.uploaded_at()
+        if stamp is None:                       # unreachable: the copy we have beats the disk
+            _cache['checked'] = now
+            return _cache['payload'], 'postgres (cached; store unreachable)'
+        if stamp == _cache['stamp']:
+            _cache['checked'] = now
+            return _cache['payload'], 'postgres'
+    stamp = playoff_store.uploaded_at()
     stored = playoff_store.load()
     if stored:
         MIRROR.write_text(json.dumps(stored))
+        _cache.update(payload=stored, stamp=stamp, checked=now)
         return stored, 'postgres'
+    _cache.update(payload=None, stamp=None, checked=0.0)
     if MIRROR.exists():
         try:
             return json.loads(MIRROR.read_text()), 'disk' if stored is None else 'disk (postgres empty)'

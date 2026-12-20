@@ -64,6 +64,26 @@ def load():
         conn.close()
 
 
+def uploaded_at():
+    """Epoch seconds of the stored payload's upload, 0.0 if none, None if
+    unreachable. A few bytes: what playoff.load() asks before trusting its
+    in-memory copy, instead of pulling the ~0.9 MB payload again."""
+    conn = _conn()
+    if not conn:
+        return None
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(_DDL)
+            cur.execute("SELECT EXTRACT(EPOCH FROM uploaded_at) FROM playoff_inputs WHERE slot = %s", (SLOT,))
+            row = cur.fetchone()
+            return float(row[0]) if row and row[0] is not None else 0.0
+    except Exception as e:
+        _log.warning(f'[playoff-store] uploaded_at failed: {e!r}')
+        return None
+    finally:
+        conn.close()
+
+
 def save(payload: dict) -> bool:
     """Replace the slot. True only if Postgres accepted the write."""
     conn = _conn()
