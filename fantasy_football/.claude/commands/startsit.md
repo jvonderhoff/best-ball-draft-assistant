@@ -188,6 +188,44 @@ When this run also refreshes Fantasy HQ, follow `.claude/commands/news.md` after
 This week tab and add its one footer line. News is reading for the user, never an input
 here: it does not change a lineup call.
 
+## Then: is each starter in the right SLOT
+
+Same players, wrong slots, is a different failure from a wrong start, and the `IN` diff
+cannot see it. The rule (the user's, 2026-12-15): the EARLIER kickoff goes in the
+position slot and the LATER kickoff or Questionable player in FLEX / SUPER_FLEX, because
+a late scratch in a flexible slot can be covered by more positions. On 2026-12-20 the
+report passed 18/18 with Walker (MNF) in an RB slot and Jacobs (1:00) in FLEX, and Nix
+(4:25) at QB with Stroud (1:00) at SUPER_FLEX; the user had to ask.
+
+`lineup._placement_key` already seats the recommended lineup this way, and `set` in the
+JSON is what Sleeper has, slot by slot. Diff them (after `startsit --json`):
+
+```bash
+cd sleeper && .venv/bin/python - <<'PY'
+import json
+d = json.load(open("data/startsit.json"))
+for L in d["leagues"]:
+    by_id = {(s.get("player") or {}).get("sleeper_id"): s for s in L["slots"]}
+    cur = {sid: i for i, sid in enumerate(L["set"])}
+    for i, s in enumerate(L["slots"]):
+        p = s.get("player") or {}
+        j = cur.get(p.get("sleeper_id"))
+        if j is None or s.get("locked") or L["slots"][j]["slot"] == s["slot"]:
+            continue
+        occ = by_id.get(L["set"][i])           # who Sleeper has in this slot now
+        if occ is None or occ.get("locked"):
+            continue                           # an IN change, or a played game
+        if occ["player"].get("kickoff") == p.get("kickoff"):
+            continue                           # same kickoff: the order is cosmetic
+        print(f'{L["name"]}: MOVE {p["name"]} {L["slots"][j]["slot"]} -> {s["slot"]} '
+              f'(Sleeper has {occ["player"]["name"]} there)')
+PY
+```
+
+Each printed player gets **MOVE** in the table's flag column, and every league's swaps go
+swap in ONE line under the tables for all leagues together ("Slots: NNCC Walker to FLEX, Jacobs to RB; Haters Stroud to QB, Nix to SUPER_FLEX"), so the three-line limit holds. It is
+not a judgment call: a MOVE line counts as a change in the notification.
+
 ## Finally: one section per league, lineup as a table
 
 The analysis above is for YOU to do, not to narrate. The reader wants the lineup.
@@ -211,7 +249,8 @@ Per league, in this shape:
 ```
 
 `LR` is LateRound's rank and tier. The last column is for flags only, at most one
-word: **IN** for a change from what is currently set on Sleeper, `baseline` /
+word: **IN** for a change from what is currently set on Sleeper, **MOVE** for a
+starter already set but in the wrong slot for his kickoff (above), `baseline` /
 `model` / `LR` where the number is not a market price, **empty** for an unfilled
 slot, `locked` for a player whose club is off the priced slate — his game is played, or
 it is a bye (`no_game` on the row). The tool uses that for SLOT PLACEMENT only
@@ -225,6 +264,7 @@ Then, and only then, at most **three short lines under the tables**:
 
 - the calls you would OVERRULE, with the one reason;
 - any unfilled slot, which is a guaranteed zero and beats every close call;
+- any MOVE, as the swap to make;
 - what to re-run and when.
 
 Everything else — coverage counts, calibration state, tier arithmetic, which
