@@ -223,7 +223,7 @@ PY
 ```
 
 Each printed player gets **MOVE** in the table's flag column, and every league's swaps go
-swap in ONE line under the tables for all leagues together ("Slots: NNCC Walker to FLEX, Jacobs to RB; Haters Stroud to QB, Nix to SUPER_FLEX"), so the three-line limit holds. It is
+in ONE line under the tables for all leagues together ("Slots: NNCC Walker to FLEX, Jacobs to RB; Haters Stroud to QB, Nix to SUPER_FLEX"), so the three-line limit holds. It is
 not a judgment call: a MOVE line counts as a change in the notification.
 
 ## Finally: one section per league, lineup as a table
