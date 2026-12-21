@@ -39,9 +39,17 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   async function get(url, what) {
     var r;
-    try {
-      r = await fetch(url, { credentials: 'include', headers: { Accept: 'application/json' } });
-    } catch (e) { throw new Error(what + ': ' + (e.message || e) + ' (blocked by the browser?)'); }
+    // api.draftkings.com refused a CREDENTIALED read of draftables from the page
+    // (2026-12-21, "Failed to fetch" = CORS): an endpoint that answers `*` cannot be
+    // read with cookies. dfs' salaries bookmarklet reads it with credentials omitted.
+    // So: try with cookies (standings may need them), then without, and say which failed.
+    var modes = what.indexOf('draftables') === 0 ? ['omit', 'include'] : ['include', 'omit'], errs = [];
+    for (var m = 0; m < modes.length && !r; m++) {
+      try {
+        r = await fetch(url, { credentials: modes[m], headers: { Accept: 'application/json' } });
+      } catch (e) { errs.push(modes[m] + ': ' + (e.message || e)); }
+    }
+    if (!r) throw new Error(what + ': ' + errs.join(' / ') + ' (blocked by the browser) ' + url.split('?')[0]);
     if (!r.ok) {
       var body = '';
       try { body = (await r.text()).replace(/\s+/g, ' ').slice(0, 200); } catch (e) {}
@@ -123,19 +131,23 @@
         how = 'FALLBACK to the 10 known entries (My Contests gave none)';
       }
 
-      var draftables = {};
+      var draftables = {}, errors = [];
       var dgs = Array.from(new Set(picked.map(function (o) { return String(o.DraftGroupId); })));
       for (var g = 0; g < dgs.length; g++) {
         say('players for draft group ' + dgs[g] + '...');
-        var body = await (await get(DR.replace('{dg}', dgs[g]), 'draftables ' + dgs[g])).json();
-        (body.draftables || []).forEach(function (d) {
-          draftables[d.draftableId] = { playerId: d.playerId, name: d.displayName, pos: d.position,
-                                        team: d.teamAbbreviation, dg: dgs[g] };
-        });
+        // Optional: positions and teams. Without them the Mac report names players
+        // off the scorecards and its own crosswalk, so a failure here is a warning.
+        try {
+          var body = await (await get(DR.replace('{dg}', dgs[g]), 'draftables ' + dgs[g])).json();
+          (body.draftables || []).forEach(function (d) {
+            draftables[d.draftableId] = { playerId: d.playerId, name: d.displayName, pos: d.position,
+                                          team: d.teamAbbreviation, dg: dgs[g] };
+          });
+        } catch (e) { errors.push(e.message + ' (continuing: players named from the lineups)'); }
         await sleep(PACE);
       }
 
-      var pods = [], errors = [], teams = 0;
+      var pods = [], teams = 0;
       for (var n = 0; n < picked.length; n++) {
         var o = picked[n], mid = o.MegaContestId || o.ContestId, dg = String(o.DraftGroupId);
         say('pod ' + (n + 1) + '/' + picked.length + ': ' + (o.ContestName || o.ContestId));
