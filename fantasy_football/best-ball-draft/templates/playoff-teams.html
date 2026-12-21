@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Playoff Teams — Best Ball Assistant</title>
+  <script src="{{ asset('theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ asset('theme.css') }}">
+  <style>
+    [hidden] { display: none !important; }
+    .content { padding: 12px; max-width: 860px; margin: 0 auto; }
+    .page-sub { color: var(--muted); font-size: 0.78em; line-height: 1.5; margin-bottom: 12px; }
+    .k { color: var(--muted); }
+    .warn { color: var(--orange); font-weight: 700; }
+    .bad { color: var(--red); font-weight: 700; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 0.82em; }
+    .row label { color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: 100%; }
+    select, button {
+      background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 8px; font-size: 0.95em; max-width: 100%;
+    }
+    button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
+    #preset { max-width: min(330px, 78vw); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.82em; }
+    .card h2 { font-size: 1.05em; margin: 0 0 8px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .card h2 small { color: var(--muted); font-weight: 400; font-size: 0.85em; }
+    .chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 7px; border: 1px solid var(--border); border-radius: 10px; }
+    .chip.AFC { color: var(--red); border-color: var(--red); } .chip.NFC { color: var(--accent); border-color: var(--accent); }
+    .team { margin-bottom: 8px; }
+    .team .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+    .team .name { font-weight: 700; }
+    .team .score { font-variant-numeric: tabular-nums; }
+    .lineup { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 3px 8px; margin-top: 8px; border-top: 1px solid var(--row-border); padding-top: 6px; }
+    .lineup .t { color: var(--muted); }
+    .pos { display: inline-block; font-weight: 700; font-size: 0.85em; }
+    .pos.QB { color: var(--QB); } .pos.RB { color: var(--RB); } .pos.WR { color: var(--WR); } .pos.TE { color: var(--TE); }
+    .stacks { margin-top: 6px; }
+    .msg { color: var(--muted); padding: 6px 0; }
+  </style>
+</head>
+<body>
+{% include '_nav.html' %}
+
+<div class="content">
+  <div class="page-sub">
+    Every DraftKings playoff best ball draft the BBA bookmark saw with your seat on it,
+    saved on the server from the first pick. Season-long best ball standings are under
+    <a href="/season">Season</a>; drafting is on <a href="/playoff">Playoff</a>.
+  </div>
+  <div class="row">
+    <label title="Used only for a contest whose name matches no preset">Score unrecognised contests as
+      <select id="preset"></select></label>
+    <button id="refreshBtn">Refresh</button>
+    <button id="scoreBtn" hidden>Score</button>
+  </div>
+  <div class="card" id="expCard" hidden>
+    <h2>Exposure <small id="expMeta"></small></h2>
+    <div id="exposure"></div>
+  </div>
+  <div id="list" class="msg">Loading playoff inputs…</div>
+</div>
+
+<script src="{{ asset('playoff-sim.js') }}"></script>
+<script src="{{ asset('recommender-playoff.js') }}"></script>
+<script src="{{ asset('playoff-mine.js') }}"></script>
+<script>
+'use strict';
+const WORLDS = 2000;
+const $ = id => document.getElementById(id);
+const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nextTick = () => new Promise(r => setTimeout(r, 30));
+const posTag = p => `<span class="pos ${p.pos}">${p.pos}</span>`;
+const ORDER = { QB: 0, RB: 1, WR: 2, TE: 3 };
+
+/* Each finished roster is scored like tools/playoff-review.js scores it: on FRESH
+ * worlds (seed 999) and a fresh field (seed 555), against the other five rosters
+ * of that same room. Never on the recommender's own worlds (seed 1), which would
+ * flatter every roster the tool picked. Moved here from /playoff 2026-12-21. */
+const S = { ctx: null, adp: null, drafts: null, err: null, scores: {}, fresh: null, fields: {}, scoring: false };
+
+async function load() {
+  const r = await fetch('/api/playoff/data');
+  const data = await r.json();
+  if (!r.ok) { $('list').innerHTML = `<span class="bad">No playoff inputs.</span> ${esc(data.error)}`; return; }
+  S.ctx = PlayoffSim.build(data.bracket, data.players);
+  await loadDrafts();
+  $('list').textContent = S.drafts && S.drafts.length ? 'Simulating postseasons to score them…' : $('list').textContent;
+  await nextTick();
+  S.fresh = PlayoffSim.simulateWorlds(S.ctx, WORLDS, 999);
+  // The same ADP /playoff drafts on: DK's newest saved pool, else synthetic.
+  try {
+    const p = await fetch('/api/playoff/pool');
+    if (p.ok) S.adp = PlayoffSim.adpFromPool(S.ctx, await p.json());
+  } catch {}
+  if (!S.adp) S.adp = PlayoffSim.syntheticAdp(S.ctx, PlayoffSim.simulateWorlds(S.ctx, WORLDS, 1)).adp;
+  await score();
+}
+async function loadDrafts() {
+  try {
+    const d = await PlayoffMine.load();
+    S.drafts = d.drafts; S.err = null;
+  } catch (e) { S.err = String(e.message || e); }
+  render();
+}
+async function score() {
+  if (S.scoring || !S.drafts || !S.fresh || !S.adp) return;
+  const todo = S.drafts.filter(d => d.complete && !S.scores[d.draft_id]);
+  if (!todo.length) return render();
+  S.scoring = true; render();
+  try {
+    for (const d of todo) {
+      const k = PlayoffMine.presetFor(d) || $('preset').value;
+      const f = { ...PlayoffRec.PRESETS[k] };
+      if (!S.fields[k]) { await nextTick(); S.fields[k] = PlayoffRec.buildField(S.ctx, S.fresh, S.adp, f, { seed: 555 }); }
+      await nextTick();
+      const { rs, me } = PlayoffMine.rosters(S.ctx, d);
+      const sc = rs.map(r => PlayoffSim.rosterScores(S.ctx, r, S.fresh, f.lineup));
+      const v = PlayoffRec.contestValue(sc[me], sc.filter((_, j) => j !== me), S.fields[k], S.fresh, f);
+      S.scores[d.draft_id] = { r1: v.pR[0], fin: v.pFinal, preset: k, guessed: !PlayoffMine.presetFor(d) };
+      render();
+    }
+  } finally { S.scoring = false; render(); }
+}
+
+function render() {
+  if (!S.ctx) return;
+  const ds = S.drafts || [];
+  if (S.err && !ds.length) { $('list').innerHTML = `<span class="bad">Could not load your drafts:</span> ${esc(S.err)}`; return; }
+  if (!ds.length) {
+    $('expCard').hidden = true;
+    $('list').innerHTML = S.drafts
+      ? 'No playoff drafts yet. Draft on DraftKings with the BBA bookmark running (see <a href="/playoff">Playoff</a>) and each one is saved here from the first pick.'
+      : 'Loading your drafts…';
+    return;
+  }
+  const P = S.ctx.players, n = ds.length;
+  const { teams, players } = PlayoffMine.exposure(S.ctx, ds);
+  $('expCard').hidden = false;
+  $('expMeta').textContent = `${n} DK draft${n === 1 ? '' : 's'}, saved on the server`;
+  const tl = Object.entries(teams).sort((a, b) => b[1] - a[1])
+    .map(([t, k]) => `<span class="chip ${S.ctx.conf[t] || ''}">${t} ${k}/${n}</span>`).join('');
+  const pl = Object.entries(players).filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]).slice(0, 15)
+    .map(([nm, k]) => `${esc(nm)} ${k}`).join(' · ');
+  $('exposure').innerHTML = `<div><b>Teams</b> <span class="k">drafts with any of their players</span></div><div>${tl}</div>`
+    + (pl ? `<div style="margin-top:6px"><b>Players on 2+ drafts</b> ${pl}</div>` : '')
+    + `<div class="k" style="margin-top:6px">Scores are on fresh simulated postseasons against the other five rosters in that room. An average roster: 16.7% and 0.46%.</div>`;
+
+  $('list').className = '';
+  $('list').innerHTML = ds.map(d => {
+    const { rs, me, missing } = PlayoffMine.rosters(S.ctx, d);
+    const mine = (rs[me] || []).slice();
+    const tc = {};
+    for (const i of mine) tc[P[i].team] = (tc[P[i].team] || 0) + 1;
+    const tl = Object.entries(tc).sort((a, b) => b[1] - a[1]).map(([t, k]) => `${t}${k}`).join(' ');
+    const sc = S.scores[d.draft_id];
+    const myN = d.picks.filter(p => PlayoffRec.seatOfPick(p.pick_number, PlayoffMine.SEATS) === me).length;
+    const rounds = Math.round(d.slots / PlayoffMine.SEATS);
+    const when = new Date(1000 * (d.first_seen || d.updated_at));
+    const label = d.contest ? esc(d.contest) : `DK draft ${esc(d.draft_id)}`;
+    const score = sc
+      ? `win round 1 <b>${pct(sc.r1)}</b> · final <b>${pct(sc.fin, 2)}</b>`
+        + (sc.guessed ? ' <span class="k" title="contest not recognised: scored with the preset picked above">*</span>' : '')
+      : d.complete ? `<span class="k">${S.scoring ? 'scoring…' : 'not scored yet'}</span>`
+      : `<span class="warn">in progress ${myN}/${rounds}</span>`;
+    // Draft order within a position is pick order, which is how they were taken.
+    mine.sort((a, b) => (ORDER[P[a].pos] ?? 9) - (ORDER[P[b].pos] ?? 9));
+    const lineup = mine.map(i => `${posTag(P[i])}<span>${esc(P[i].name)}</span><span class="t">${esc(P[i].team)}</span>`).join('');
+    return `<div class="card team">
+      <div class="head"><span class="name">${label}</span><span class="score">${score}</span></div>
+      <div class="k">${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+      + `${d.entry_fee != null ? ` · $${esc(d.entry_fee)}` : ''} · seat ${esc(d.my_position)} · ${esc(tl)} · DK draft ${esc(d.draft_id)}</div>
+      <div class="lineup">${lineup}</div>`
+      + (missing ? `<div class="warn">${missing} of your picks are not in the playoff export, so not counted</div>` : '')
+      + (d.nameless ? `<div class="warn">${esc(d.nameless)} picks still unnamed</div>` : '')
+      + `</div>`;
+  }).join('');
+  $('scoreBtn').hidden = !(ds.some(d => d.complete && !S.scores[d.draft_id]) && !S.scoring && S.fresh);
+}
+
+for (const [k, f] of Object.entries(PlayoffRec.PRESETS)) {
+  const o = document.createElement('option'); o.value = k; o.textContent = f.label; $('preset').appendChild(o);
+}
+// Default to the preset /playoff last used in this tab, when it saved one.
+try {
+  const m = JSON.parse(sessionStorage.getItem('bba_playoff_mock') || 'null');
+  if (m && m.preset && PlayoffRec.PRESETS[m.preset]) $('preset').value = m.preset;
+} catch {}
+// A new fallback preset re-scores only the drafts that used the fallback.
+$('preset').onchange = () => {
+  for (const [id, s] of Object.entries(S.scores)) if (s.guessed) delete S.scores[id];
+  score();
+};
+$('refreshBtn').onclick = () => loadDrafts().then(score);
+$('scoreBtn').onclick = score;
+load();
+</script>
+</body>
+</html>
