@@ -13,15 +13,21 @@
  * draftables). Calls: 1 + 1 per draft group + per pod (1 + one per team), ~130 for
  * ten 12-team pods, paced 200 ms -- about 30 s.
  *
- * Which entries: best-ball entries whose contest started in the last 10 days (the
- * playoff pods are NEW contests -- STATUS.md, prepared 2026-12-20). If none did, it
- * falls back to every best-ball entry still showing time remaining, and says so.
+ * Which entries: season-long best ball (draft group 146136) still playing or among
+ * the ten that advanced after week 14; see the selection below. If My Contests gives
+ * none, it falls back to those ten by id, and says so.
  * UNTESTED against live DK when written (2026-12-21): if anything fails, the alert
  * names the call; a screenshot of it is enough to fix it.
  */
 (function () {
-  var GT_BESTBALL = 145, PACE = 200, RECENT_DAYS = 10;
-  var LB = 'https://api.draftkings.com/scores/v2/megacontests/{mid}/leaderboard?format=json&embed=leaderboard';
+  var GT_BESTBALL = 145, PACE = 200, SEASON_DG = '146136';
+  // Leaderboards, tried in order. v2/megacontests carried the season pods all year
+  // (v1 stalled on week 1: capture-standings.py). A contest it does not know answers
+  // 404 SCO126 "Scored contest not found" (the NFL-playoff drafts, 2026-12-21), and
+  // then the per-contest boards are tried.
+  var LBS = ['https://api.draftkings.com/scores/v2/megacontests/{mid}/leaderboard?format=json&embed=leaderboard',
+             'https://api.draftkings.com/scores/v1/leaderboards/{cid}?format=json&embed=leaderboard',
+             'https://api.draftkings.com/scores/v2/leaderboards/{cid}?format=json&embed=leaderboard'];
   var SC = 'https://api.draftkings.com/scores/v2/entries/{dg}/{eid}?format=json&embed=roster';
   var DR = 'https://api.draftkings.com/draftgroups/v1/draftgroups/{dg}/draftables?format=json';
   var box;
@@ -64,7 +70,7 @@
     ['193145794','5206627755'],['193309758','5209844779'],['194173554','5225691006'],
     ['194710643','5235340891'],['194873638','5238223262'],['194887094','5238181698'],
     ['194972440','5239715727']].map(function (k) {
-      return { ContestId: k[0], MegaContestId: k[0], UserContestId: k[1], DraftGroupId: 146136,
+      return { ContestId: k[0], MegaContestId: k[0], UserContestId: k[1], DraftGroupId: SEASON_DG,
                ContestName: 'known entry ' + k[1] + ' (week-14 contest ' + k[0] + ')' };
     });
   var seen = [], bad = 0;
@@ -118,17 +124,34 @@
       }
       if (!all.length) diag = (diag || '/mycontests: no best-ball entries') + diagnose(html)
         + '\n  start: ' + html.replace(/\s+/g, ' ').slice(0, 200);
-      var cutoff = Date.now() - RECENT_DAYS * 864e5;
-      var picked = all.filter(function (o) { return Date.parse(o.ContestStartDate) >= cutoff; }), how = 'started in the last ' + RECENT_DAYS + ' days';
-      if (all.length && !picked.length) {
-        picked = all.filter(function (o) { return Number(o.TimeRemaining) > 0; });
-        how = 'no recent contest, took every entry with time remaining';
+      // Which entries. NOT "started recently": on 2026-12-21 that picked the NFL-PLAYOFF
+      // best-ball drafts (draft group 146156, drafted mid-December, not scored until
+      // January -- every board 404'd). The season-long entries are draft group 146136;
+      // of those, take the ones still playing (time remaining) or one of the ten that
+      // advanced after week 14. Every season entry's My Contests row goes in the file,
+      // so the week-15 pod can be found from it if this guesses wrong.
+      var KNOWN_E = {}, KNOWN_C = {};
+      KNOWN.forEach(function (k) { KNOWN_E[k.UserContestId] = 1; KNOWN_C[k.ContestId] = 1; });
+      var season = all.filter(function (o) { return String(o.DraftGroupId) === SEASON_DG; });
+      var picked = season.filter(function (o) {
+        return Number(o.TimeRemaining) > 0 || KNOWN_E[String(o.UserContestId)] || KNOWN_C[String(o.ContestId)];
+      });
+      if (picked.length > 15) {
+        // Eliminated entries may still show time remaining (the season contest runs to
+        // week 17). Thirteen calls apiece across 81 is too many: keep the week-15 pods
+        // (contests started this month) and the known ten.
+        var dec = Date.parse('2026-12-01');
+        picked = picked.filter(function (o) {
+          return Date.parse(o.ContestStartDate) >= dec || KNOWN_E[String(o.UserContestId)];
+        }).slice(0, 15);
       }
+      var how = season.length + ' season entries on My Contests (dg ' + SEASON_DG + '), ' + picked.length
+        + ' live or known; skipped ' + (all.length - season.length) + ' in other draft groups';
       if (!picked.length) {
         // Logged out, DK still serves My Contests -- with no contests in it. Or the
         // page is rendered client-side now. Either way, go by the known entries.
         picked = KNOWN;
-        how = 'FALLBACK to the 10 known entries (My Contests gave none)';
+        how += '; FALLBACK to the 10 known entries';
       }
 
       var draftables = {}, errors = [];
@@ -155,10 +178,20 @@
                     draft_group_id: dg, contest: o.ContestName, rank: o.ResultsRank, points: o.PlayerPoints,
                     time_remaining: o.TimeRemaining, entrants: o.NumberOfEntrants, round: o.MegaContestRoundNumber,
                     advance: (o.LastWinningMegaEntry || {}).Rank, mycontests: o, leaderboard: [], rosters: {} };
+        var lbErrs = [];
+        for (var L = 0; L < LBS.length && !pod.leaderboard.length; L++) {
+          var lbUrl = LBS[L].replace('{mid}', mid).replace('{cid}', o.ContestId);
+          try {
+            var lb = await (await get(lbUrl, 'leaderboard ' + o.ContestId)).json();
+            pod.leaderboard = lb.leaderboard || [];
+            pod.leaderboard_url = lbUrl.split('?')[0];
+            pod.leaderboard_raw_keys = Object.keys(lb);
+            if (!pod.leaderboard.length) lbErrs.push(lbUrl.split('?')[0] + ': 0 rows, keys ' + Object.keys(lb).join(','));
+          } catch (e) { lbErrs.push(e.message.slice(0, 160)); }
+          await sleep(PACE);
+        }
+        if (!pod.leaderboard.length) errors.push('no leaderboard for ' + o.ContestId + ':\n  ' + lbErrs.join('\n  '));
         try {
-          var lb = await (await get(LB.replace('{mid}', mid), 'leaderboard ' + mid)).json();
-          pod.leaderboard = lb.leaderboard || [];
-          pod.leaderboard_raw_keys = Object.keys(lb);
           if (!pod.leaderboard.some(function (r) { return String(r.megaEntryKey || r.entryKey) === pod.entry_id; }))
             errors.push('leaderboard ' + mid + ': my entry ' + pod.entry_id + ' is not on it (' + pod.leaderboard.length + ' rows)');
         } catch (e) { errors.push(e.message); }
@@ -175,15 +208,15 @@
         }
         pods.push(pod);
       }
-      if (!teams) throw new Error('no team rosters captured. ' + how + '\n' + errors.slice(0, 3).join('\n')
-        + (diag ? '\n' + diag : ''));
       var out = { source: 'dk-pods-bookmarklet', saved_at: Date.now() / 1000, selection: how, diagnostics: diag,
-                  best_ball_entries: all.length, draftables: draftables, pods: pods, errors: errors };
+                  best_ball_entries: all.length, season_entries: season, draftables: draftables, pods: pods, errors: errors };
       var stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
       a.download = 'dk-pods-' + stamp + '.json';
       document.body.appendChild(a); a.click(); a.remove();
+      if (!teams) { say('FAILED, but saved ' + a.download + ' for Claude.\nNo team rosters captured (' + how + ').\n'
+        + errors.slice(0, 2).join('\n') + '\n\nScreenshot this for Claude. Click to close.'); return; }
       say('Saved ' + a.download + '\n' + pods.length + ' pods, ' + teams + ' team rosters\n(' + how + ')'
           + (errors.length ? '\n' + errors.length + ' error(s): ' + errors.slice(0, 3).join('; ') : '')
           + (diag && picked === KNOWN ? '\n\nMy Contests: ' + diag : '')
