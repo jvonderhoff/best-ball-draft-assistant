@@ -42,8 +42,33 @@
     try {
       r = await fetch(url, { credentials: 'include', headers: { Accept: 'application/json' } });
     } catch (e) { throw new Error(what + ': ' + (e.message || e) + ' (blocked by the browser?)'); }
-    if (!r.ok) throw new Error(what + ': HTTP ' + r.status);
+    if (!r.ok) {
+      var body = '';
+      try { body = (await r.text()).replace(/\s+/g, ' ').slice(0, 200); } catch (e) {}
+      throw new Error(what + ': HTTP ' + r.status + ' from ' + url.split('?')[0] + (body ? '\n  body: ' + body : ''));
+    }
     return r;
+  }
+  // The ten entries that finished 1st/2nd after week 14 (data/season/2026/week14.json),
+  // as [contest/mega id, entry id, draft group]. Used only when /mycontests yields
+  // nothing: on 2026-12-21 the first live click found no best-ball entries there.
+  var KNOWN = [['190642220','5145514628'],['190887975','5152877463'],['191847767','5178921421'],
+    ['193145794','5206627755'],['193309758','5209844779'],['194173554','5225691006'],
+    ['194710643','5235340891'],['194873638','5238223262'],['194887094','5238181698'],
+    ['194972440','5239715727']].map(function (k) {
+      return { ContestId: k[0], MegaContestId: k[0], UserContestId: k[1], DraftGroupId: 146136,
+               ContestName: 'known entry ' + k[1] + ' (week-14 contest ' + k[0] + ')' };
+    });
+  var seen = [], bad = 0;
+  function diagnose(html) {
+    var types = {};
+    seen.forEach(function (o) { var k = o.GameTypeId + ' ' + String(o.ContestName || '').slice(0, 30); types[k] = (types[k] || 0) + 1; });
+    var title = (html.match(/<title[^>]*>([^<]*)/i) || [])[1] || '?';
+    return '\npage: ' + html.length + ' chars, title "' + title.trim().slice(0, 60) + '"'
+      + '\n"ContestId" objects: ' + (html.split('{"ContestId":').length - 1) + ' (' + bad + ' unparsed)'
+      + '\nlogged-in hints: ' + (/UserContestId|"UserName"|userKey/.test(html) ? 'yes' : 'none')
+      + '\nmyContests here: ' + (location.pathname.indexOf('mycontests') >= 0 ? 'yes' : 'no')
+      + '\ngame types: ' + (Object.keys(types).slice(0, 6).map(function (k) { return k + ' x' + types[k]; }).join(' | ') || 'none');
   }
   function entriesFromHtml(html) {
     var found = {}, idx = 0;
@@ -60,8 +85,12 @@
       idx = j + 1;
       try {
         var o = JSON.parse(html.slice(i, j + 1));
-        if (o.GameTypeId === GT_BESTBALL && o.UserContestId) found[o.UserContestId] = o;
-      } catch (e) { idx = i + 13; }
+        seen.push(o);
+        // 145 was every regular-season pod. The playoff pods were never captured
+        // before 2026-12-21 and may carry another game type, so the name counts too.
+        if (o.UserContestId && (o.GameTypeId === GT_BESTBALL || /best ?ball/i.test(o.ContestName || '')))
+          found[o.UserContestId] = o;
+      } catch (e) { idx = i + 13; bad++; }
     }
     return Object.keys(found).map(function (k) { return found[k]; });
   }
@@ -69,17 +98,30 @@
     try {
       if (!/(^|\.)draftkings\.com$/.test(location.hostname)) throw new Error('open www.draftkings.com first, logged in');
       say('reading My Contests...');
-      var html = await (await get('https://www.draftkings.com/mycontests', '/mycontests')).text();
-      var all = entriesFromHtml(html);
-      // Logged out, DK still serves this page -- just with no contests in it.
-      if (!all.length) throw new Error('/mycontests lists no best-ball entries. Log in to DraftKings in this browser and click again.');
+      var html = '', all = [], diag = '';
+      try {
+        html = await (await get('https://www.draftkings.com/mycontests', '/mycontests')).text();
+        all = entriesFromHtml(html);
+      } catch (e) { diag = e.message; }
+      if (!all.length && location.pathname.indexOf('mycontests') >= 0) {
+        // The fetched copy can differ from the page in front of the user; try that too.
+        html = document.documentElement.innerHTML;
+        all = entriesFromHtml(html);
+      }
+      if (!all.length) diag = (diag || '/mycontests: no best-ball entries') + diagnose(html)
+        + '\n  start: ' + html.replace(/\s+/g, ' ').slice(0, 200);
       var cutoff = Date.now() - RECENT_DAYS * 864e5;
       var picked = all.filter(function (o) { return Date.parse(o.ContestStartDate) >= cutoff; }), how = 'started in the last ' + RECENT_DAYS + ' days';
-      if (!picked.length) {
+      if (all.length && !picked.length) {
         picked = all.filter(function (o) { return Number(o.TimeRemaining) > 0; });
-        how = 'FALLBACK: no recent contest, took every entry with time remaining';
+        how = 'no recent contest, took every entry with time remaining';
       }
-      if (!picked.length) throw new Error(all.length + ' best-ball entries, none recent or live');
+      if (!picked.length) {
+        // Logged out, DK still serves My Contests -- with no contests in it. Or the
+        // page is rendered client-side now. Either way, go by the known entries.
+        picked = KNOWN;
+        how = 'FALLBACK to the 10 known entries (My Contests gave none)';
+      }
 
       var draftables = {};
       var dgs = Array.from(new Set(picked.map(function (o) { return String(o.DraftGroupId); })));
@@ -105,6 +147,8 @@
           var lb = await (await get(LB.replace('{mid}', mid), 'leaderboard ' + mid)).json();
           pod.leaderboard = lb.leaderboard || [];
           pod.leaderboard_raw_keys = Object.keys(lb);
+          if (!pod.leaderboard.some(function (r) { return String(r.megaEntryKey || r.entryKey) === pod.entry_id; }))
+            errors.push('leaderboard ' + mid + ': my entry ' + pod.entry_id + ' is not on it (' + pod.leaderboard.length + ' rows)');
         } catch (e) { errors.push(e.message); }
         await sleep(PACE);
         for (var t = 0; t < pod.leaderboard.length; t++) {
@@ -119,7 +163,9 @@
         }
         pods.push(pod);
       }
-      var out = { source: 'dk-pods-bookmarklet', saved_at: Date.now() / 1000, selection: how,
+      if (!teams) throw new Error('no team rosters captured. ' + how + '\n' + errors.slice(0, 3).join('\n')
+        + (diag ? '\n' + diag : ''));
+      var out = { source: 'dk-pods-bookmarklet', saved_at: Date.now() / 1000, selection: how, diagnostics: diag,
                   best_ball_entries: all.length, draftables: draftables, pods: pods, errors: errors };
       var stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
       var a = document.createElement('a');
@@ -128,6 +174,7 @@
       document.body.appendChild(a); a.click(); a.remove();
       say('Saved ' + a.download + '\n' + pods.length + ' pods, ' + teams + ' team rosters\n(' + how + ')'
           + (errors.length ? '\n' + errors.length + ' error(s): ' + errors.slice(0, 3).join('; ') : '')
+          + (diag && picked === KNOWN ? '\n\nMy Contests: ' + diag : '')
           + '\n\nClick this box to close.');
     } catch (err) {
       say('FAILED: ' + (err.message || err) + '\n\nScreenshot this for Claude. Click to close.');
