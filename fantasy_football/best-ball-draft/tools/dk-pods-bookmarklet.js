@@ -156,7 +156,9 @@
 
       var pods = [], teams = 0, skipped = 0;
       for (var n = 0; n < picked.length; n++) {
-        var o = picked[n], mid = o.MegaContestId || o.ContestId, dg = String(o.DraftGroupId);
+        var o = picked[n], mid = o.MegaContestId || o.ContestId, dg = String(o.ActiveDraftGroupId || o.DraftGroupId);
+        // NFL-playoff drafts (game type 301 on 2026-12-21) are not scored until January.
+        if (o.GameTypeId === 301 && !(Number(o.PlayerPoints) > 0)) { skipped++; continue; }
         say('pod ' + (n + 1) + '/' + picked.length + ': ' + (o.ContestName || o.ContestId));
         var pod = { contest_id: String(o.ContestId), entry_id: String(o.UserContestId), mega_contest_id: String(mid),
                     draft_group_id: dg, contest: o.ContestName, rank: o.ResultsRank, points: o.PlayerPoints,
@@ -167,8 +169,15 @@
           var lbUrl = LBS[L].replace('{mid}', mid).replace('{cid}', o.ContestId);
           try {
             var lb = await (await get(lbUrl, 'leaderboard ' + o.ContestId)).json();
-            pod.leaderboard = lb.leaderboard || [];
+            // v1 spells it `leaderBoard` (seen 2026-12-21: keys href, contestKey, leader,
+            // lastWinningEntry, leaderBoard, leaderBoardUserEntries); v2 `leaderboard`.
+            pod.leaderboard = lb.leaderboard || lb.leaderBoard || [];
             pod.leaderboard_url = lbUrl.split('?')[0];
+            if (lb.lastWinningEntry) {
+              pod.last_winning_entry = lb.lastWinningEntry;
+              if (lb.lastWinningEntry.rank) pod.advance = lb.lastWinningEntry.rank;
+            }
+            if (lb.leaderBoardUserEntries) pod.my_board_rows = lb.leaderBoardUserEntries;
             pod.leaderboard_raw_keys = Object.keys(lb);
             if (!pod.leaderboard.length) lbErrs.push(lbUrl.split('?')[0] + ': 0 rows, keys ' + Object.keys(lb).join(','));
           } catch (e) { lbErrs.push(e.message.slice(0, 160)); }
