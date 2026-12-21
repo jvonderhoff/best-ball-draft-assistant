@@ -150,6 +150,32 @@ def main():
         print('WARN   capture is over 30 minutes old: scores have moved since. Click the bookmarklet again.')
 
     draftables = cap['draftables']
+    # The bookmarklet's draftables call is optional (it failed on CORS on 2026-12-21's
+    # first live run). Any scorecard player it did not describe is named off the
+    # scorecard and placed by the crosswalk -- by name, the fallback, and only when
+    # exactly one player answers to it; the rest are listed, never guessed.
+    db = sqlite3.connect(f'file:{STORE}?mode=ro', uri=True)
+    by_name = {}
+    for nk, pos, team in db.execute('select name_key, pos, team from players'):
+        by_name.setdefault(nk, set()).add((pos, team))
+    named, unplaced = 0, set()
+    for pod in cap['pods']:
+        for ent in pod['rosters'].values():
+            for c in ((ent or {}).get('roster') or {}).get('scorecards') or []:
+                did = str(c.get('draftableId'))
+                if did in draftables:
+                    continue
+                nm = c.get('displayName') or ''
+                hits = by_name.get(names.normalize_name(nm), set())
+                if len(hits) == 1:
+                    pos, team = next(iter(hits))
+                    draftables[did] = {'name': nm, 'pos': pos, 'team': team}
+                    named += 1
+                else:
+                    unplaced.add(nm)
+    if named or unplaced:
+        print(f"WARN   {named} players placed off scorecard names (no draftables)"
+              + (f"; {len(unplaced)} could not be: {', '.join(sorted(unplaced)[:8])}" if unplaced else ''))
     now_iso = time.strftime('%Y-%m-%dT%H:%M', time.localtime())
     season, week, final_by_team = week_games(now_iso)
 
