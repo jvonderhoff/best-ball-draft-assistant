@@ -13,9 +13,7 @@
  * draftables). Calls: 1 + 1 per draft group + per pod (1 + one per team), ~130 for
  * ten 12-team pods, paced 200 ms -- about 30 s.
  *
- * Which entries: season-long best ball (draft group 146136) still playing or among
- * the ten that advanced after week 14; see the selection below. If My Contests gives
- * none, it falls back to those ten by id, and says so.
+ * Which entries: every best-ball row on My Contests (see the selection below).
  * UNTESTED against live DK when written (2026-12-21): if anything fails, the alert
  * names the call; a screenshot of it is enough to fix it.
  */
@@ -124,34 +122,20 @@
       }
       if (!all.length) diag = (diag || '/mycontests: no best-ball entries') + diagnose(html)
         + '\n  start: ' + html.replace(/\s+/g, ' ').slice(0, 200);
-      // Which entries. NOT "started recently": on 2026-12-21 that picked the NFL-PLAYOFF
-      // best-ball drafts (draft group 146156, drafted mid-December, not scored until
-      // January -- every board 404'd). The season-long entries are draft group 146136;
-      // of those, take the ones still playing (time remaining) or one of the ten that
-      // advanced after week 14. Every season entry's My Contests row goes in the file,
-      // so the week-15 pod can be found from it if this guesses wrong.
-      var KNOWN_E = {}, KNOWN_C = {};
-      KNOWN.forEach(function (k) { KNOWN_E[k.UserContestId] = 1; KNOWN_C[k.ContestId] = 1; });
-      var season = all.filter(function (o) { return String(o.DraftGroupId) === SEASON_DG; });
-      var picked = season.filter(function (o) {
-        return Number(o.TimeRemaining) > 0 || KNOWN_E[String(o.UserContestId)] || KNOWN_C[String(o.ContestId)];
-      });
-      if (picked.length > 15) {
-        // Eliminated entries may still show time remaining (the season contest runs to
-        // week 17). Thirteen calls apiece across 81 is too many: keep the week-15 pods
-        // (contests started this month) and the known ten.
-        var dec = Date.parse('2026-12-01');
-        picked = picked.filter(function (o) {
-          return Date.parse(o.ContestStartDate) >= dec || KNOWN_E[String(o.UserContestId)];
-        }).slice(0, 15);
-      }
-      var how = season.length + ' season entries on My Contests (dg ' + SEASON_DG + '), ' + picked.length
-        + ' live or known; skipped ' + (all.length - season.length) + ' in other draft groups';
+      // Which entries. Measured on 2026-12-21's live clicks:
+      //   * "started in the last 10 days" alone picked NFL-playoff drafts (404 SCO126);
+      //   * NONE of the 25 best-ball rows on My Contests is in the season draft group
+      //     146136, and the known ten's own boards still show weeks 1-14 -- so the
+      //     week-15 playoff pods are new contests in a new draft group.
+      // So every row on My Contests is tried: a board that 404s costs one or two calls
+      // and is skipped; rosters are fetched only for pods that have a board. Every row
+      // goes in the file, so the pods can be told apart there if this guesses wrong.
+      var picked = all.slice(0, 40);
+      var how = all.length + ' best-ball rows on My Contests, all tried';
       if (!picked.length) {
-        // Logged out, DK still serves My Contests -- with no contests in it. Or the
-        // page is rendered client-side now. Either way, go by the known entries.
+        // Logged out, DK still serves My Contests -- with no contests in it.
         picked = KNOWN;
-        how += '; FALLBACK to the 10 known entries';
+        how += '; FALLBACK to the 10 known entries (their WEEK 1-14 pods, not week 15)';
       }
 
       var draftables = {}, errors = [];
@@ -170,7 +154,7 @@
         await sleep(PACE);
       }
 
-      var pods = [], teams = 0;
+      var pods = [], teams = 0, skipped = 0;
       for (var n = 0; n < picked.length; n++) {
         var o = picked[n], mid = o.MegaContestId || o.ContestId, dg = String(o.DraftGroupId);
         say('pod ' + (n + 1) + '/' + picked.length + ': ' + (o.ContestName || o.ContestId));
@@ -190,9 +174,12 @@
           } catch (e) { lbErrs.push(e.message.slice(0, 160)); }
           await sleep(PACE);
         }
-        if (!pod.leaderboard.length) errors.push('no leaderboard for ' + o.ContestId + ':\n  ' + lbErrs.join('\n  '));
+        // Every board 404 = DK is not scoring this contest (the NFL-playoff drafts until
+        // January): a skip, not an error.
+        if (!pod.leaderboard.length && lbErrs.every(function (m) { return /HTTP 404/.test(m); })) skipped++;
+        else if (!pod.leaderboard.length) errors.push('no leaderboard for ' + o.ContestId + ':\n  ' + lbErrs.join('\n  '));
         try {
-          if (!pod.leaderboard.some(function (r) { return String(r.megaEntryKey || r.entryKey) === pod.entry_id; }))
+          if (pod.leaderboard.length && !pod.leaderboard.some(function (r) { return String(r.megaEntryKey || r.entryKey) === pod.entry_id; }))
             errors.push('leaderboard ' + mid + ': my entry ' + pod.entry_id + ' is not on it (' + pod.leaderboard.length + ' rows)');
         } catch (e) { errors.push(e.message); }
         await sleep(PACE);
@@ -209,7 +196,7 @@
         pods.push(pod);
       }
       var out = { source: 'dk-pods-bookmarklet', saved_at: Date.now() / 1000, selection: how, diagnostics: diag,
-                  best_ball_entries: all.length, season_entries: season, draftables: draftables, pods: pods, errors: errors };
+                  best_ball_entries: all.length, mycontests_all: all, draftables: draftables, pods: pods, errors: errors };
       var stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
@@ -217,7 +204,8 @@
       document.body.appendChild(a); a.click(); a.remove();
       if (!teams) { say('FAILED, but saved ' + a.download + ' for Claude.\nNo team rosters captured (' + how + ').\n'
         + errors.slice(0, 2).join('\n') + '\n\nScreenshot this for Claude. Click to close.'); return; }
-      say('Saved ' + a.download + '\n' + pods.length + ' pods, ' + teams + ' team rosters\n(' + how + ')'
+      var boards = pods.filter(function (p) { return p.leaderboard.length; }).length;
+      say('Saved ' + a.download + '\n' + pods.length + ' contests tried, ' + boards + ' with a board, ' + skipped + ' not scored yet, ' + teams + ' team rosters\n(' + how + ')'
           + (errors.length ? '\n' + errors.length + ' error(s): ' + errors.slice(0, 3).join('; ') : '')
           + (diag && picked === KNOWN ? '\n\nMy Contests: ' + diag : '')
           + '\n\nClick this box to close.');
