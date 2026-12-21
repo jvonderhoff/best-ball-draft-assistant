@@ -404,9 +404,14 @@ def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dic
                 # A playoff round's contest (see LEADERBOARD_V1).
                 body = get_json(s, LEADERBOARD_V1.format(cid=cid), f'{cid} round leaderboard')
             board = body.get('leaderboard') or body.get('leaderBoard') or []
-            line = body.get('lastWinningEntry') or {}
-            if _int(line.get('rank')):
-                e['advance'] = _int(line.get('rank'))
+            # Who advances = the rows paid a "Prize" (the next round's entry); the rest
+            # are paid "Cash". lastWinningEntry is the last PAID row: 12 of 12 in Round 2
+            # (2026-12-21), where 1 advanced in most pods and 2 in the $120K.
+            # Distinct ranks: tied leaders both show a split Prize, and one spot is one spot.
+            prize = len({r.get('rank') for r in board
+                        if any(w.get('description') == 'Prize' for w in r.get('winnings') or [])})
+            if prize and prize < len(board):
+                e['advance'] = prize
             # Totals only. The other eleven usernames are not needed for a line, and
             # the page this feeds is on the public internet.
             e['pod'] = [round(float(r.get('fantasyPoints') or 0), 2) for r in board]
