@@ -60,8 +60,16 @@ DRAFTABLES = 'https://api.draftkings.com/draftgroups/v1/draftgroups/{dg}/draftab
 # totals, and it agreed with /mycontests on rank and points for 81 of 81 entries.
 LEADERBOARD = ('https://api.draftkings.com/scores/v2/megacontests/{mid}/leaderboard'
                '?format=json&embed=leaderboard')
+# The per-contest board. Useless for the regular season (above), but the only board
+# for the playoff rounds: from week 15 each survivor plays in a new "Round 2" contest
+# that v2/megacontests answers with 404 SCO126 "Scored contest not found". v1 spells
+# the rows `leaderBoard` and carries `lastWinningEntry`, the advance line (2026-12-21).
+LEADERBOARD_V1 = 'https://api.draftkings.com/scores/v1/leaderboards/{cid}?format=json&embed=leaderboard'
 SCORECARD = 'https://api.draftkings.com/scores/v2/entries/{dg}/{eid}?format=json&embed=roster'
-GAME_TYPE_BESTBALL = 145
+# 145: every regular-season pod. 162: the season-long playoff rounds ("... Round 2",
+# draft group 146156, seen 2026-12-21). NOT 301, DK's January NFL-playoff best ball,
+# a different contest drafted in December and not scored until the postseason.
+GAME_TYPES_BESTBALL = (145, 162)
 PACE = 0.25
 ARCHIVE = ROOT / 'data' / 'season'
 # DK points per pool player per completed week, from box scores — projections/ owns
@@ -107,6 +115,64 @@ def dk_session() -> requests.Session:
     return s
 
 
+class _Resp:
+    def __init__(self, status: int, body):
+        self.status_code, self.ok = status, status == 200
+        self.text = body if isinstance(body, str) else json.dumps(body)
+
+    def json(self):
+        return json.loads(self.text)
+
+
+class PodsFileSession:
+    """Answers capture()'s GETs from a tools/dk-pods-bookmarklet.js file.
+
+    For while DK 403s this Mac's own requests (since 2026-12-15): the user's browser
+    fetched the same endpoints, and this replays what it got. A URL the file has no
+    answer for is a 404, which capture() treats exactly as it would DK's.
+    """
+    offline = True
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.data = json.loads(path.read_text())
+        self.age_h = (time.time() - (self.data.get('saved_at') or 0)) / 3600
+        self.pods = {p['contest_id']: p for p in self.data.get('pods') or []}
+
+    def get(self, url, headers=None, timeout=None):
+        if url == MYCONTESTS:
+            rows = self.data.get('mycontests_all') or [p.get('mycontests') or {} for p in self.pods.values()]
+            return _Resp(200, '<script>' + ';'.join(json.dumps(o) for o in rows) + '</script>')
+        if '/draftables' in url:
+            dg = url.split('/draftgroups/')[2].split('/')[0]
+            rows = [dict(d, draftableId=int(did), displayName=d.get('name'), position=d.get('pos'),
+                         teamAbbreviation=d.get('team'))
+                    for did, d in (self.data.get('draftables') or {}).items() if str(d.get('dg')) == dg]
+            return _Resp(200, {'draftables': rows})
+        if '/leaderboard' in url:
+            cid = url.split('/leaderboards/')[-1].split('/megacontests/')[-1].split('/')[0].split('?')[0]
+            p = self.pods.get(cid)
+            if not p or not p.get('leaderboard'):
+                return _Resp(404, 'no board for this contest in the bookmarklet file')
+            # Answer only the endpoint the browser actually got it from.
+            if url.split('?')[0] != p.get('leaderboard_url'):
+                return _Resp(404, 'the bookmarklet read this board from another endpoint')
+            return _Resp(200, {'leaderboard': p['leaderboard'],
+                               'lastWinningEntry': p.get('last_winning_entry') or {}})
+        if '/scores/v2/entries/' in url:
+            eid = url.split('?')[0].rstrip('/').split('/')[-1]
+            for p in self.pods.values():
+                if p['rosters'].get(eid):
+                    return _Resp(200, {'entries': [p['rosters'][eid]]})
+            return _Resp(404, 'no roster for this entry in the bookmarklet file')
+        return _Resp(404, f'not in the bookmarklet file: {url}')
+
+
+def latest_pods_file() -> Path | None:
+    files = sorted(Path.home().glob('Downloads/dk-pods-*.json'), key=lambda p: p.stat().st_mtime)
+    return files[-1] if files else None
+
+
 def get_json(s, url: str, what: str, timeout: int = 30) -> dict:
     """One GET with one retry. Raises CaptureError naming what failed and how."""
     last = None
@@ -139,7 +205,7 @@ def best_ball_contests(s) -> list:
         except ValueError:
             idx = i + 13
             continue
-        if obj.get('GameTypeId') == GAME_TYPE_BESTBALL and obj.get('UserContestId'):
+        if obj.get('GameTypeId') in GAME_TYPES_BESTBALL and obj.get('UserContestId'):
             found.setdefault(str(obj['ContestId']), obj)
     if not found:
         # DK serves this page whether or not you are logged in; logged out, it simply
@@ -225,6 +291,59 @@ def rebuild_rosters(entries: list, week: int, draftables: dict, players: dict,
     return rebuilt > 0
 
 
+def _fold(name) -> str:
+    return ''.join(ch for ch in str(name or '').lower() if ch.isalnum())
+
+
+def link_rounds(year: int, week: int, entries: list, players: dict, problems: list) -> None:
+    """Give each playoff-round entry `origin_contest_id`: the season contest it advanced from.
+
+    From week 15 a survivor plays in a NEW contest with a new entry id, and nothing DK
+    returns names the entry it came from (no shared id, lineup id or tournament key on
+    2026-12-21). What survives is the roster: twenty undroppable players. So a round
+    entry is matched to the previous week's entry whose roster it shares — by DK
+    playerId when both sides have one, by folded name when the bookmarklet could not
+    read the draftables. Only an unambiguous match (18 of 20, one candidate) links;
+    anything else is reported and left unlinked, never guessed.
+    """
+    cfg = seasons.season_config(year) or {}
+    if week <= cfg.get('regular_weeks', 14):
+        return
+    prev = ARCHIVE / str(year) / f'week{week - 1:02d}.json'
+    if not prev.exists():
+        problems.append(f'playoff entries not linked to their season entries: no week {week - 1} archive')
+        return
+    before = json.loads(prev.read_text())
+    pnames = before.get('players') or {}
+
+    def sig(roster, names_of):
+        ids = {k for k, *_ in roster if not str(k).startswith('draftable:')}
+        nms = {_fold((names_of.get(k) or {}).get('name')) for k, *_ in roster} - {''}
+        return ids, nms
+
+    old = []
+    for o in before.get('entries') or []:
+        if o.get('eliminated') or not o.get('roster'):
+            continue
+        old.append((o.get('origin_contest_id') or o['contest_id'], *sig(o['roster'], pnames)))
+    unlinked = []
+    for e in entries:
+        if not e['roster']:
+            unlinked.append(e['contest_id'])
+            continue
+        ids, nms = sig(e['roster'], players)
+        hits = [cid for cid, oids, onms in old
+                if (ids and len(ids & oids) >= 18) or (not ids and len(nms & onms) >= 18)]
+        if len(hits) == 1:
+            e['origin_contest_id'] = hits[0]
+        else:
+            unlinked.append(e['contest_id'])
+    if unlinked:
+        problems.append(f"{len(unlinked)} playoff entr{'y' if len(unlinked) == 1 else 'ies'} not "
+                        f"linked to a season entry ({', '.join(unlinked[:5])}): the season page "
+                        f"lists them on their own")
+
+
 def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dict:
     contests = best_ball_contests(s)
     year = Counter(seasons.season_of(o.get('ContestStartDate'))
@@ -234,18 +353,22 @@ def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dic
                            f'declared in app/season.py SEASONS. Add it (one entry) and re-run.')
     say(f'contests    {len(contests)} best-ball entries on /mycontests, season {year}')
 
-    draftables = {}
+    draftables, problems_pre = {}, []
     for dg in sorted({str(o.get('DraftGroupId')) for o in contests}):
         body = get_json(s, DRAFTABLES.format(dg=dg), f'draftables for group {dg}', timeout=60)
         for d in body.get('draftables') or []:
             draftables[str(d.get('draftableId'))] = d
         time.sleep(pace)
-    if not draftables:
+    if not draftables and getattr(s, 'offline', False):
+        # The bookmarklet's draftables read can fail on CORS. Standings still stand;
+        # rosters without positions do not, so they are dropped below.
+        problems_pre.append('no draftables in the bookmarklet file: standings only, no rosters')
+    elif not draftables:
         raise CaptureError('draftables came back empty, so no player can be keyed by DK '
                            'playerId — refusing rather than keying on draftable ids')
 
     players, entries = {}, []
-    problems, timing = [], []        # always worth reading / only once games are over
+    problems, timing = problems_pre, []        # always worth reading / only once games are over
     games, weeks = Counter(), Counter()
     for n, o in enumerate(sorted(contests, key=lambda c: str(c['ContestId'])), 1):
         cid, eid, dg = str(o['ContestId']), str(o['UserContestId']), str(o.get('DraftGroupId'))
@@ -272,12 +395,22 @@ def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dic
         }
 
         try:
-            board = get_json(s, LEADERBOARD.format(mid=e['mega_contest_id'] or cid),
-                             f'{cid} leaderboard').get('leaderboard') or []
+            try:
+                body = get_json(s, LEADERBOARD.format(mid=e['mega_contest_id'] or cid),
+                                f'{cid} leaderboard')
+            except CaptureError as exc:
+                if 'HTTP 404' not in str(exc):
+                    raise
+                # A playoff round's contest (see LEADERBOARD_V1).
+                body = get_json(s, LEADERBOARD_V1.format(cid=cid), f'{cid} round leaderboard')
+            board = body.get('leaderboard') or body.get('leaderBoard') or []
+            line = body.get('lastWinningEntry') or {}
+            if _int(line.get('rank')):
+                e['advance'] = _int(line.get('rank'))
             # Totals only. The other eleven usernames are not needed for a line, and
             # the page this feeds is on the public internet.
             e['pod'] = [round(float(r.get('fantasyPoints') or 0), 2) for r in board]
-            mine = [r for r in board if str(r.get('megaEntryKey')) == eid]
+            mine = [r for r in board if str(r.get('megaEntryKey') or r.get('entryKey')) == eid]
             if not mine:
                 problems.append(f'{cid}: this entry is not on its own leaderboard')
             else:
@@ -313,7 +446,7 @@ def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dic
                     weeks[w] += 1
                     games[comp.get('competitionStatus') or '?'] += 1
             e['lineup_points'] = round(sum(sc for _, slot, sc in e['roster'] if slot != 'BN'), 2)
-            if unkeyed:
+            if unkeyed and draftables:      # none at all is already one warning above
                 problems.append(f'{cid}: {unkeyed} scorecard player(s) missing from the '
                                 f'draftables — keyed by draftable id instead')
         except CaptureError as exc:
@@ -359,7 +492,7 @@ def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dic
     else:
         status, week = 'live', games_week
 
-    has_rosters, roster_source = status != 'pre', 'dk'
+    has_rosters, roster_source = status != 'pre' and bool(draftables), 'dk'
     if frozen and rebuild_rosters(entries, week, draftables, players, scores_path, problems):
         # Kept visible rather than quiet: these are nflverse box scores under DK's
         # rules, checked against DK's totals — not DK's own per-player numbers.
@@ -369,6 +502,9 @@ def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dic
     elif frozen:
         problems.append(f'scorecards frozen on week {games_week}; week {week} filed as '
                         f'standings only, no rosters')
+    # Before the rosters can be dropped: they are what ties a playoff round's entry
+    # back to the season entry it came from.
+    link_rounds(year, week, entries, players, problems)
     if not has_rosters:
         for e in entries:
             e['roster'] = []
@@ -581,6 +717,9 @@ def main(argv=None) -> int:
     ap.add_argument('--pace', type=float, default=PACE,
                     help=f'seconds between DK requests (default {PACE})')
     ap.add_argument('--quiet', action='store_true', help='one summary line — what launchd logs')
+    ap.add_argument('--from-pods', metavar='FILE|latest',
+                    help='replay a dk-pods-*.json from tools/dk-pods-bookmarklet.js instead of '
+                         'fetching DK (while DK blocks this Mac); "latest" = newest in ~/Downloads')
     args = ap.parse_args(argv)
     say = (lambda *a, **k: None) if args.quiet else print
     stamp = time.strftime('%Y-%m-%d %H:%M:%S %Z')
@@ -590,7 +729,25 @@ def main(argv=None) -> int:
               f'Refusing rather than guessing a host.')
         return 2
     try:
-        snap = capture(dk_session(), pace=args.pace, say=say, scores_path=args.scores)
+        if args.from_pods:
+            src = latest_pods_file() if args.from_pods == 'latest' else Path(args.from_pods)
+            if not src or not src.exists():
+                raise CaptureError(f'no bookmarklet file at {args.from_pods}: click DK Pods on '
+                                   f'draftkings.com first (tools/make-pods-bookmarklet.py)')
+            sess = PodsFileSession(src)
+            # Keep every raw file beside the archive: it alone holds the other teams'
+            # lineups and DK's full boards, which nothing pushed carries (the page is
+            # public). Downloads gets cleaned out; data/season does not.
+            raw = ARCHIVE / 'raw'
+            raw.mkdir(parents=True, exist_ok=True)
+            if not (raw / src.name).exists():
+                (raw / src.name).write_bytes(src.read_bytes())
+            # Standings are as of the CLICK. Say how old that is, every time.
+            say(f'source      {src} ({sess.age_h:.1f}h old)')
+            snap = capture(sess, pace=0, say=say, scores_path=args.scores)
+            snap['problems'].insert(0, f'replayed from {src.name}, {sess.age_h:.1f}h old')
+        else:
+            snap = capture(dk_session(), pace=args.pace, say=say, scores_path=args.scores)
     except CaptureError as exc:
         print(f'capture-standings {stamp}: FAILED — {exc}')
         return 1

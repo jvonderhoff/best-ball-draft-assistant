@@ -215,7 +215,12 @@ function renderEntries() {
   }
   const pod = D.config.pod_size || 12;
   document.getElementById('list').innerHTML = rows.map(e => {
-    const sub = [money(e.entry_fee), e.drafted_at ? 'drafted ' + e.drafted_at : null].filter(Boolean).join(' · ');
+    // Playoff rounds (week 15 on): the season page app/season.py view() carries each
+    // entry through the rounds it reached, so say which, or when it went out.
+    const stage = e.unlinked ? 'playoff entry, not linked to a season entry'
+      : e.round > 1 ? `Round ${e.round}${e.eliminated ? ', out after wk ' + e.last_week : ''}`
+      : (e.eliminated && D.weeks.some(w => w > (D.config.regular_weeks ?? 14))) ? 'out after wk ' + e.last_week : null;
+    const sub = [stage, money(e.entry_fee), e.drafted_at ? 'drafted ' + e.drafted_at : null].filter(Boolean).join(' · ');
     return `<div class="entry" data-id="${esc(e.contest_id)}">
       <div class="entry-top">
         <div class="rank ${e.advancing ? 'in' : ''}">${e.rank}<span class="of">of ${pod}</span></div>
