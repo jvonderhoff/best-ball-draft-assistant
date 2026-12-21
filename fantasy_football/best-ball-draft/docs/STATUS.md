@@ -992,6 +992,12 @@ Still open:
 
 3. What happens to contest ids when an entry advances into week 15. `round`,
    `mega_contest_id`, `lineup_id` and `tournament_key` are stored for that day.
+   Prepared 2026-12-20, before the first playoff capture: survivors play in NEW pods
+   (the user confirmed), so `mark_eliminated` flags entries with an unchanged contest
+   id and total, `check_lineups` scores a new-pod survivor against its own total, each
+   entry carries DK's `advance` (`LastWinningMegaEntry.Rank`) for the season page, and
+   a refused playoff week is ARCHIVED but not pushed. Read the week-15 capture output
+   before trusting any of it.
 
 Draft `192300034` (2026-07-14, $1M Play Action, no fee) is in history but not on DK —
 probably a cancelled contest. The page lists it rather than dropping it.

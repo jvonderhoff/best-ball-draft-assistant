@@ -315,7 +315,11 @@ def view(season: int | None = None) -> dict:
     entries = []
     for e in snap['entries']:
         cid = e['contest_id']
-        margin, line = _margin(e, advance)
+        # DK's own advance count for this pod when the capture has one: the playoff
+        # rounds are new pods, and 2-of-12 is only measured for the regular season.
+        adv = e.get('advance') or advance
+        out_ = bool(e.get('eliminated'))
+        margin, line = (None, None) if out_ else _margin(e, adv)
         entries.append({
             'contest_id': cid,
             'contest': short_contest(e.get('contest')),
@@ -326,7 +330,8 @@ def view(season: int | None = None) -> dict:
             'points': e['points'],
             'line': line,
             'margin': margin,
-            'advancing': 0 < e['rank'] <= advance,
+            'advancing': not out_ and 0 < e['rank'] <= adv,
+            'eliminated': out_,
             'ranks': [(past[w].get(cid) or {}).get('rank') for w in weeks],
             'points_by_week': [(past[w].get(cid) or {}).get('points') for w in weeks],
             'roster': [{'key': k, 'slot': slot, 'score': score,

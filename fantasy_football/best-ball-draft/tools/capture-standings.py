@@ -75,6 +75,14 @@ UA = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36')
 
 
+def _int(v):
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
 class CaptureError(RuntimeError):
     """Raised rather than returning partial or empty data — the two look alike."""
 
@@ -255,6 +263,11 @@ def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dic
             'lineup_id': str(o.get('LineupId') or ''),
             'tournament_key': o.get('TournamentKey'),
             'entrants': o.get('NumberOfEntrants'),
+            # How many of this pod go on, as DK states it. Every regular-season pod
+            # advanced 2 of 12, but the playoff rounds put each survivor into a NEW pod
+            # with new opponents, and nothing says those rounds advance 2 as well. The
+            # season page reads this first and falls back to SEASONS' `advance`.
+            'advance': _int((o.get('LastWinningMegaEntry') or {}).get('Rank')),
             'pod': [], 'roster': [],
         }
 
@@ -382,6 +395,52 @@ def capture(s, pace: float = PACE, say=print, scores_path: Path = SCORES) -> dic
     }
 
 
+def _previous(snap: dict) -> dict | None:
+    """Last week's archive on this machine, or None."""
+    if snap['week'] <= 1:
+        return None
+    p = ARCHIVE / str(snap['season']) / f"week{snap['week'] - 1:02d}.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def is_playoff_week(snap: dict) -> bool:
+    cfg = seasons.season_config(snap['season']) or {}
+    return snap['week'] > cfg.get('regular_weeks', cfg.get('final_week', 17))
+
+
+def mark_eliminated(snap: dict) -> int:
+    """In a playoff week, flag the entries that did not advance. Returns how many.
+
+    Written 2026-12-20, before the first playoff capture (week 15) had ever run. From
+    week 15 each surviving entry plays in a NEW pod against new opponents, and the
+    entries that missed the cut stay on /mycontests with their old pod and a total that
+    no longer moves. Two things went wrong with them before this existed:
+
+      * the frozen-scorecard rebuild scored them a week-15 lineup they are not playing,
+      * check_lineups then found "gained 0, lineup 140" on most of the portfolio (2 of
+        12 advance, so most entries are out) and REFUSED the whole week — the archive
+        too, and DK only ever shows standings as of now.
+
+    The tell used is the one that needs nothing unverified: same contest id as last
+    week, same points. An entry that moved to a new contest id, or whose points moved,
+    is still playing.
+    """
+    if not is_playoff_week(snap):
+        return 0
+    before = _previous(snap)
+    if not before or before.get('status') == 'live':
+        return 0
+    prev = {e['contest_id']: e['points'] for e in before.get('entries') or []}
+    out = 0
+    for e in snap['entries']:
+        if e['contest_id'] in prev and abs(e['points'] - prev[e['contest_id']]) <= 0.005:
+            e['eliminated'] = True
+            e['roster'] = []
+            e.pop('lineup_points', None)
+            out += 1
+    return out
+
+
 def check_lineups(snap: dict) -> tuple[list, str]:
     """Does each lineup's scorecard total explain the points its entry gained this week?
 
@@ -403,12 +462,23 @@ def check_lineups(snap: dict) -> tuple[list, str]:
             # that finished after it was taken.
             return [], f"not checked: week {snap['week'] - 1}'s last capture was taken mid-week"
         prev = {e['contest_id']: e['points'] for e in before.get('entries') or []}
+    playoff = is_playoff_week(snap)
     bad, checked = [], 0
     for e in snap['entries']:
-        if not e['roster'] or (snap['week'] > 1 and e['contest_id'] not in prev):
+        if not e['roster'] or e.get('eliminated'):
             continue
+        if snap['week'] > 1 and e['contest_id'] not in prev:
+            if not playoff:
+                continue
+            # A survivor in a new playoff pod. Its round starts from zero there, so the
+            # week's points ARE its total — unverified until the first week-15 capture,
+            # which is why a disagreement here is a note, never a refusal (main()).
+            gained = e['points']
+        else:
+            gained = round(e['points'] - prev.get(e['contest_id'], 0.0), 2)
         checked += 1
-        gained = round(e['points'] - prev.get(e['contest_id'], 0.0), 2)
+        if playoff and abs(e['points'] - e['lineup_points']) <= 0.011:
+            continue        # same contest id, but DK restarted the total for the round
         if abs(gained - e['lineup_points']) > 0.011:
             bad.append(f"{e['contest_id']}: lineup scorecards {e['lineup_points']:.2f}, "
                        f"entry gained {gained:.2f} this week")
@@ -525,8 +595,21 @@ def main(argv=None) -> int:
         print(f'capture-standings {stamp}: FAILED — {exc}')
         return 1
 
+    eliminated = mark_eliminated(snap)
     mismatches, lineup_note = check_lineups(snap)
     refused = refuse_reason(snap, mismatches)
+    if refused and is_playoff_week(snap):
+        # The playoff weeks are new ground: new pods, maybe new contest ids, maybe
+        # totals that restart. A check written for the regular season disagreeing
+        # there is more likely the check than the data, and DK will not show this
+        # week's standings again. So archive it, flagged, and push nothing.
+        snap['warnings'] = snap.pop('problems') + [f'REFUSED for push: {refused}']
+        snap['notes'] = snap.pop('timing') + mismatches
+        snap['publisher'] = _publisher()
+        path = archive(snap)
+        print(f"capture-standings {stamp}: REFUSED week {snap['week']} {snap['status']} for "
+              f"push, archived to {path.relative_to(ROOT)} to look at — {refused}")
+        return 1
     if refused:
         print(f"capture-standings {stamp}: REFUSED week {snap['week']} {snap['status']}, "
               f"nothing archived or pushed — {refused}")
@@ -544,11 +627,13 @@ def main(argv=None) -> int:
 
     entries, c = snap['entries'], snap['counts']
     adv = seasons.season_config(snap['season'])['advance']
-    advancing = sum(1 for e in entries if 0 < e['rank'] <= adv)
+    advancing = sum(1 for e in entries
+                    if not e.get('eliminated') and 0 < e['rank'] <= (e.get('advance') or adv))
     say(f"standings   {snap['season']} week {snap['week']} {snap['status']}   games {snap['games']}")
     say(f"entries     {c['entries']} · {c['with_pod']} with pod · {c['with_roster']} with roster"
         f" · {c['draftables']} draftables in {c['draft_groups']} group(s)")
-    say(f'advancing   {advancing} of {len(entries)} (top {adv})')
+    say(f'advancing   {advancing} of {len(entries)} (top {adv} unless DK says otherwise)'
+        + (f' · {eliminated} out of the playoffs' if eliminated else ''))
     say(f'lineups     {lineup_note}')
     say(f'archive     {path.relative_to(ROOT)}')
     for w in snap['warnings']:
