@@ -2389,6 +2389,12 @@ def playoff_page():
     return render_template('playoff.html')
 
 
+@app.route('/playoff/teams')
+def playoff_teams_page():
+    """My real playoff drafts, their rosters and scores (moved off /playoff 2026-12-21)."""
+    return render_template('playoff-teams.html')
+
+
 @app.route('/api/playoff/upload', methods=['POST'])
 def upload_playoff():
     """Accept {bracket, players} from the projections app (`cli.py playoff-publish`).

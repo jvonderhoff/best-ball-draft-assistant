@@ -1,0 +1,11 @@
+{# The one menu every page includes. Each page used to write its own, and Playoff
+   reached only two of them (the user, 2026-12-21). Add a page here, once. #}
+{% set here = request.path.rstrip('/') or '/recommend' %}
+<nav>
+{% for href, label in [('/recommend', 'Live Draft'), ('/playoff', 'Playoff'), ('/playoff/teams', 'Playoff teams'),
+                       ('/season', 'Season'), ('/history', 'History'), ('/rankings', 'Rankings'),
+                       ('/news', 'News'), ('/setup', 'Setup')] %}
+  <a href="{{ href }}"{% if here == href %} class="active"{% endif %}>{{ label }}</a>
+{% endfor %}
+  <button class="theme-toggle" onclick="toggleTheme()"><!-- label via CSS ::after --></button>
+</nav>
