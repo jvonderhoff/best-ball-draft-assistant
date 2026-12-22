@@ -164,7 +164,31 @@ module.exports = {
       return [best, ...res.filter(r => r !== best)];
     },
   }),
+
+  // Bye tie-break (ledger 31, 2026-12-22): among rows with pFinal >= t x the top row,
+  // take the one whose team is likeliest to have the bye; no bye edge keeps the tool's
+  // order. Row 22's hindsight (bye teams: 14 Super Bowl trips vs 10.2 expected) lost
+  // as a multiplier because it bought the final with sure round-1 losses on EVERY
+  // pick; a tie-break only moves picks the tool cannot tell apart (row 21's band).
+  byetie: (t = 0.95) => ({
+    rank: (res, st) => {
+      const pb = pByeOf(st.ctx), b = r => pb[st.P[r.idx].team] || 0;
+      const best = res.filter(r => r.pFinal >= t * res[0].pFinal).reduce((x, r) => b(r) > b(x) ? r : x, res[0]);
+      return [best, ...res.filter(r => r !== best)];
+    },
+  }),
 };
+
+// P(team is a 1 seed): share of the simulated seasons (mid-season files) or the real
+// seed (January files). Same reading as byeboost.
+const BYE = new WeakMap();
+function pByeOf(ctx) {
+  if (BYE.has(ctx)) return BYE.get(ctx);
+  const out = {}, ss = ctx.seasons ? ctx.seasons.map(x => x.seeds) : [ctx.seeds];
+  for (const sd of ss) for (const c of ['AFC', 'NFC']) out[sd[c][0]] = (out[sd[c][0]] || 0) + 1 / ss.length;
+  BYE.set(ctx, out);
+  return out;
+}
 
 // Super Bowl odds from 4,000 simulated brackets (own stream; only team odds are read).
 const SB = new WeakMap();
