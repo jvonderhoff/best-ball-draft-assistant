@@ -86,8 +86,19 @@ const { adp } = Sim.syntheticAdp(ctx, worlds);
 // 2026-11-25: "some will stack in a smart way and others will draft off ADP").
 const ROOM = parseFloat(args['room-share'] || '0'), MODEL = parseFloat(args['model-share'] || '0');
 const model = MODEL ? { share: MODEL } : undefined;
-const field = Rec.buildField(ctx, worlds, adp, format, { room: model });
-const realField = Rec.buildField(ctx, real, adp, format, { seed: 4242, room: ROOM ? { share: ROOM } : undefined });
+// --room-noise r24 / --model-noise r24 (PLAYOFF_LAB row 24, 2026-12-22): bots draw with
+// a per-round noise schedule instead of 6 every round: the room's bots (the five seats
+// and the later pods) and/or the bots the recommender imagines (its completions and
+// field). R24 was fitted to 15 finished real DK boards (895 opponent picks, pools of
+// 2026-11-27..12-22): sd of pick minus DK ADP by round, real 1.4 2.8 4.3 5.6 5.8 5.8
+// 7.6 6.5 7.5 6.3 4.7 3.5, against 3.4-4.9 flat from noise 6; this schedule gives
+// 1.5 2.9 4.4 5.4 5.7 5.7 6.8 7.3 6.7 6.2 4.6 3.7. Fixed BEFORE any backtest ran.
+// Unset = 6 everywhere, as every earlier run.
+const R24 = [2, 4.5, 7.5, 9, 9, 9, 9, 9, 9, 9, 5, 3.5];
+const noiseOpt = v => { if (!v) return 6; if (v === 'r24') return R24; throw new Error(`unknown noise ${v}`); };
+const ROOM_NZ = noiseOpt(args['room-noise']), MODEL_NZ = noiseOpt(args['model-noise']);
+const field = Rec.buildField(ctx, worlds, adp, format, { room: model, noise: MODEL_NZ });
+const realField = Rec.buildField(ctx, real, adp, format, { seed: 4242, room: ROOM ? { share: ROOM } : undefined, noise: ROOM_NZ });
 // --rule conf|wc|both|qb1|qb2|qbmax2: the user's roster rules (Rec.rosterRule), judged on what the
 // drafter knew (the simulated worlds), scored on what happened.
 const RULE = args.rule || 'none';
@@ -123,7 +134,7 @@ for (let d = FROM; d < FROM + DRAFTS; d++) {
     if (s === mySeat) {
       const allow = Rec.rosterRule(RULE, ctx, format, WC, rosters[mySeat]);
       const out = recFn(ctx, worlds, adp, field, format, { mySeat, rosters, taken, nextPick: pick },
-        { candidates: CANDS, completions: COMPS, method: METHOD, allow, room: model });
+        { candidates: CANDS, completions: COMPS, method: METHOD, allow, room: model, noise: MODEL_NZ });
       // A rule that leaves no candidate falls back to the unruled pick (counted).
       if (out.results.length) {
         let res = out.results;
@@ -137,9 +148,9 @@ for (let d = FROM; d < FROM + DRAFTS; d++) {
         choice = res[0].idx;
       }
       else { ruleFallbacks++; choice = recFn(ctx, worlds, adp, field, format, { mySeat, rosters, taken, nextPick: pick },
-        { candidates: CANDS, completions: COMPS, method: METHOD, room: model }).results[0].idx; }
+        { candidates: CANDS, completions: COMPS, method: METHOD, room: model, noise: MODEL_NZ }).results[0].idx; }
     } else {
-      const one = Rec.completeBoard(ctx, adp, rosters, taken, pick, { ...format, rounds: Math.ceil(pick / 6) }, rng, 6, undefined, styles);
+      const one = Rec.completeBoard(ctx, adp, rosters, taken, pick, { ...format, rounds: Math.ceil(pick / 6) }, rng, ROOM_NZ, undefined, styles);
       choice = one[s][rosters[s].length];
     }
     rosters[s].push(choice);
@@ -160,7 +171,7 @@ for (let d = FROM; d < FROM + DRAFTS; d++) {
 const mean = (xs, f) => xs.reduce((a, x) => a + f(x), 0) / xs.length;
 const rec = rows.filter(r => r.rec), bot = rows.filter(r => !r.rec);
 const out = {
-  season, preset, objective: format.payouts.length ? 'ev' : 'pfinal', method: METHOD, rule: RULE, ruleFallbacks, arm: ARM_SPEC, armMoved, armPicks, drafts: DRAFTS, champion: file.champion, ms: Date.now() - t0,
+  season, preset, objective: format.payouts.length ? 'ev' : 'pfinal', method: METHOD, roomNoise: args['room-noise'] || '6', modelNoise: args['model-noise'] || '6', rule: RULE, ruleFallbacks, arm: ARM_SPEC, armMoved, armPicks, drafts: DRAFTS, champion: file.champion, ms: Date.now() - t0,
   rec: { pR1: mean(rec, r => r.pR[0]), pR2: mean(rec, r => r.pR[1]), pFinal: mean(rec, r => r.pFinal), pWin: mean(rec, r => r.pWin), ev: mean(rec, r => r.ev) },
   bot: { pR1: mean(bot, r => r.pR[0]), pR2: mean(bot, r => r.pR[1]), pFinal: mean(bot, r => r.pFinal), ev: mean(bot, r => r.ev) },
   // Per-draft values, so two runs on the same seeds can be compared draft by draft.
