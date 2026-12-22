@@ -593,6 +593,15 @@
     const nQB = mine.filter(isQB).length;
     if (name === 'qb1') return i => !isQB(i) || nQB === 0;
     if (name === 'qb2') return i => nQB + (isQB(i) ? 1 : 0) + left >= 2;
+    // qbmax2: never a 3rd QB (the user, 2026-12-22, after the page put Darnold top as
+    // QB3 at pick 67). DK allows 3; the unruled tool takes 3 on ~20% of mid-November
+    // rosters and ~3% of January ones, so mid-November is where it can bind.
+    // MEASURED 2026-12-22, does not ship: same 120 drafts, paired against qb-none.
+    //   mid-Nov  rd1 +0.0 (se 2.1), rd2 +1.3 (se 0.9), final +0.52 (se 0.47; 2017 alone
+    //            0.00 -> 4.68)
+    //   January  rd1 -0.8 (se 0.8), rd2 +0.3 (se 0.4), final -0.05 (se 0.05)
+    // Under 2 se everywhere and opposite signs on the final: no effect. PLAYOFF_LAB row 32.
+    if (name === 'qbmax2') return i => !isQB(i) || nQB < 2;
     throw new Error(`unknown rule ${name}`);
   }
 
