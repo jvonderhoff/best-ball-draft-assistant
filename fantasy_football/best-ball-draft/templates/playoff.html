@@ -786,7 +786,13 @@ function renderRecs(out, f, ms, sv) {
   $('recMeta').textContent = `${f.label} · ${Math.round(ms)} ms · ranked by ${evMode ? 'EV over entered prizes' : 'P(reach final)'}`;
   const myTeams = myTeamCounts();
   const wk = S.wk1 || { late: false };
-  const shown = out.results.slice(0, 12);
+  // Hide players whose team makes the playoffs in 0% of worlds (the user, 2026-12-22,
+  // after Ashton Jeanty, LV, sat ≈ the top at pick 66). Late in a draft every row is
+  // within noise, so the model can't push a 0-game player down; he still costs a roster
+  // spot for nothing. Display only: recommend()'s order and ≈ marks are untouched.
+  const live = out.results.filter(r => teamOdds(P[r.idx].team).make > 0);
+  const nDead = out.results.length - live.length;
+  const shown = live.slice(0, 12);
   const vary = varyPick(shown);
   const nTie = shown.filter(r => r.tie).length;
   // "vs top": the value the ≈ mark is computed on (markTies on out.key), as a share
@@ -831,7 +837,7 @@ function renderRecs(out, f, ms, sv) {
     <div class="msg simple-only">Top row is the pick. <b>≈</b> any of these is about as good.
     ${vary ? '<b>◆ vary</b> the tied pick your other entries use least. ' : ''}<b>Wk1</b> his chance to play wild-card week. <b>Next</b> his chance to still be there at your next pick${sv ? ` (#${sv.next})` : ''}.
     <b>vs top</b> his value as a share of the top pick's: going off the top costs the gap.
-    Filled team chips are teams already on your roster.</div>${stackTable(out, nextCell, myTeams)}
+    Filled team chips are teams already on your roster.${nDead ? ` ${nDead} eliminated player${nDead > 1 ? 's' : ''} (0% to make the playoffs) hidden.` : ''}</div>${stackTable(out, nextCell, myTeams)}
     <div class="msg full">Each row assumes you take him now and ADP drafts every remaining pick, yours included.
     Same simulated postseasons for every row, so differences are paired.
     <b>Wk1</b>: his chance to play wild-card week. <b>In</b>, <b>Bye</b>, <b>G</b>: his team's chance to make the playoffs, to have a round-1 bye (zero in round 1), and its expected games.
