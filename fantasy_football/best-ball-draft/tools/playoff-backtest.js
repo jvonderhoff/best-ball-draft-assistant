@@ -88,7 +88,7 @@ const ROOM = parseFloat(args['room-share'] || '0'), MODEL = parseFloat(args['mod
 const model = MODEL ? { share: MODEL } : undefined;
 const field = Rec.buildField(ctx, worlds, adp, format, { room: model });
 const realField = Rec.buildField(ctx, real, adp, format, { seed: 4242, room: ROOM ? { share: ROOM } : undefined });
-// --rule conf|wc|both|qb1|qb2: the user's roster rules (Rec.rosterRule), judged on what the
+// --rule conf|wc|both|qb1|qb2|qbmax2: the user's roster rules (Rec.rosterRule), judged on what the
 // drafter knew (the simulated worlds), scored on what happened.
 const RULE = args.rule || 'none';
 const WC = Rec.wcPlay(ctx, worlds);
