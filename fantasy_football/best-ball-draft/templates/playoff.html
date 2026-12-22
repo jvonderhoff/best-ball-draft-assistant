@@ -877,7 +877,11 @@ function varyPick(shown) {
     for (const p of x.players) players[p.n] = (players[p.n] || 0) + 1;
   }
   const P = S.ctx.players;
-  const tied = shown.filter(r => r.tie).map((r, k) => ({ r, k,
+  // Never a player whose team makes the playoffs in 0% of worlds (2026-12-22: it
+  // badged Ashton Jeanty, LV, at pick 66 because no entry held LV -- no entry held
+  // LV because LV is out). Late in a draft every row is ≈, dead teams included, so
+  // "least used" alone points straight at the eliminated teams.
+  const tied = shown.filter(r => r.tie && teamOdds(P[r.idx].team).make > 0).map((r, k) => ({ r, k,
     t: teams[P[r.idx].team] || 0, n: players[P[r.idx].name] || 0 }));
   tied.sort((a, b) => a.t - b.t || a.n - b.n || a.k - b.k);
   const best = tied[0];
