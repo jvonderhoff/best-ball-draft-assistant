@@ -60,6 +60,7 @@
     .tie { display: inline-block; width: 12px; color: var(--muted); }
     tr.notie td { opacity: 0.6; }
     .vary { color: var(--accent); font-size: 0.8em; font-weight: 700; }
+    .verdict { font-size: 1.05em; margin: 4px 0 6px; }
     .scroll { max-height: 420px; overflow-y: auto; }
     /* Seven columns do not fit a phone: the tables scroll inside their card
        rather than pushing the page sideways. */
@@ -805,6 +806,18 @@ function renderRecs(out, f, ms, sv) {
     const x = sv.left[i];
     return `<td class="n${x < 0.25 ? ' bad' : x < 0.6 ? ' warn' : ''}" title="chance he is still there at your next pick (#${sv.next}) if you pass now">${pct(x, 0)}</td>`;
   };
+  // The simple view shows only what the pick needs (the user, 2026-12-22: "less options,
+  // and a top pick that is a real top pick when it exists"). No other row ≈ -> one clear
+  // pick; several ≈ -> those rows, at most SIMPLE_TIES, as "any of these". Everything
+  // else moves under Details (.full). Display only: order and ≈ are recommend()'s.
+  const SIMPLE_TIES = 6;
+  const clear = nTie <= 1;
+  let nt = 0;
+  const inSimple = shown.map((r, k) => clear ? k === 0 : (r.tie && nt++ < SIMPLE_TIES));
+  const nSimple = inSimple.filter(Boolean).length;
+  const verdict = !shown.length ? ''
+    : clear ? `<div class="msg simple-only verdict"><b>Take ${esc(P[shown[0].idx].name)}.</b> No other player is close.</div>`
+    : `<div class="msg simple-only verdict"><b>${nSimple} about equal${nTie > nSimple ? ` (top ${nSimple} of ${nTie})` : ''}.</b> Their order is noise: any is a fair pick, so take one that fits your stacks.</div>`;
   const rows = shown.map((r, k) => {
     const p = P[r.idx];
     const o = teamOdds(p.team);
@@ -812,7 +825,7 @@ function renderRecs(out, f, ms, sv) {
     const vb = vary && vary.r === r ? ` <span class="vary" title="${esc(vary.why)}">◆ vary</span>` : '';
     const fill = fillsWk1(r.idx, wk);
     const nb = fill ? ` <span class="need" title="fills your empty wild-card-week ${fill} slot">wk1 ${fill}</span>` : '';
-    return `<tr class="click${k === 0 ? ' top' : ''}${r.tie ? '' : ' notie'}" data-idx="${r.idx}">
+    return `<tr class="click${k === 0 ? ' top' : ''}${r.tie ? '' : ' notie'}${inSimple[k] ? '' : ' full'}" data-idx="${r.idx}">
       <td>${tie}${posTag(p)}${esc(p.name)}${availTag(p)}${vb}${nb}</td><td>${teamChip(p.team, myTeams)}</td>
       <td class="n">${S.adp[r.idx] ? S.adp[r.idx].toFixed(1) : '—'}</td>
       <td class="n${S.wc[r.idx] < 0.5 ? ' warn' : ''}">${pct(S.wc[r.idx], 0)}</td>
@@ -825,7 +838,7 @@ function renderRecs(out, f, ms, sv) {
   const steady = out.m >= REFINE_TO
     ? `Settled on ${out.m} simulated drafts.`
     : `Settling: ${out.m} of ${REFINE_TO} simulated drafts — the top rows can still move.`;
-  $('recs').innerHTML = `<div class="refine">${steady}</div><table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
+  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
     <th class="n" title="P(he plays wild-card week): his team makes the playoffs without a bye, and he is playing">Wk1</th>
     <th class="n full" title="P(his team has a round-1 bye: zero in round 1)">Bye</th>
     <th class="n" title="P(he is still there at your next pick${sv ? ` (#${sv.next})` : ''}) if you pass now">Next</th>
@@ -834,7 +847,7 @@ function renderRecs(out, f, ms, sv) {
     <th class="n full" title="P(win your round-1 pod)">Rd 1</th><th class="n full" title="P(win round 1 and 2)">Rd 2</th>
     <th class="n" title="P(reach the final)">Final</th>
     <th class="n" title="his value as a share of the top pick's: 100% costs nothing, 60% gives up 40% of it">vs top</th><th class="n full">${evMode ? 'EV' : 'P(1st)'}</th></tr>${rows}</table>
-    <div class="msg simple-only">Top row is the pick. <b>≈</b> any of these is about as good.
+    <div class="msg simple-only">${shown.length > nSimple ? `Details shows all ${shown.length} rows. ` : ''}
     ${vary ? '<b>◆ vary</b> the tied pick your other entries use least. ' : ''}<b>Wk1</b> his chance to play wild-card week. <b>Next</b> his chance to still be there at your next pick${sv ? ` (#${sv.next})` : ''}.
     <b>vs top</b> his value as a share of the top pick's: going off the top costs the gap.
     Filled team chips are teams already on your roster.${nDead ? ` ${nDead} eliminated player${nDead > 1 ? 's' : ''} (0% to make the playoffs) hidden.` : ''}</div>${stackTable(out, nextCell, myTeams)}
