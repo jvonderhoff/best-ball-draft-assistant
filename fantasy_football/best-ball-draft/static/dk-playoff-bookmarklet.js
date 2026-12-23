@@ -244,7 +244,14 @@
     });
     if (!want.length) { S.queueNote = 'auto-queue: no match (' + missed.join(', ') + ')'; S.queuedKey = key; return; }
     var before = ((st.draftQueue || {}).queuedPlayerIds || []).map(Number);
-    var list = want.concat(before.filter(function (x) { return want.indexOf(x) < 0; }));
+    // Replace what the bookmark queued last time, keep what I queued by hand
+    // (2026-12-23, draft at pick 65: last turn's five were still queued behind the new
+    // ones, and with no new list they would be autopicked). What it wrote is kept per
+    // contest in DK's localStorage, so a reloaded tab or a restarted bookmark still
+    // knows which entries are its own.
+    var oursKey = 'bba_playoff_queued_' + S.cid, ours = [];
+    try { ours = JSON.parse(localStorage.getItem(oursKey) || '[]').map(Number); } catch (e) {}
+    var list = want.concat(before.filter(function (x) { return want.indexOf(x) < 0 && ours.indexOf(x) < 0; }));
     var w = await _fetch.call(window, 'https://api.draftkings.com/drafts/v1/snake/' + S.cid + '/entries/' + S.eid
       + '/draftPreferences/queue/players?format=json', { method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerIds: list }) });
@@ -252,6 +259,7 @@
     var after = (((await w.json()).draftQueue || {}).queuedPlayerIds || []).map(Number);
     if (after[0] !== want[0]) throw new Error('DK took the queue write but ' + (ix.nameOf[want[0]] || want[0]) + ' is not first');
     S.queuedKey = key;
+    try { localStorage.setItem(oursKey, JSON.stringify(want)); } catch (e) {}
     S.queuedFirst = want[0];
     S.queuedMade = made;
     S.queueNote = 'wrote ' + (ix.nameOf[want[0]] || q.players[0].name) + ' first' + (missed.length ? ' (' + missed.length + ' unmatched)' : '')
