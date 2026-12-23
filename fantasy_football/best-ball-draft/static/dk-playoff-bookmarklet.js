@@ -61,15 +61,36 @@
   // does not list a draft that has not started.
   var entryRe = new RegExp('/drafts/v1/(?:snake/)?' + S.cid + '/entries/(\\d+)');
   function sniff(url) { var x = entryRe.exec(String(url || '')); if (x && !S.eid) S.eid = x[1]; }
+  // DK's own queue calls, recorded (2026-12-23: the badge said "queued" and the room's
+  // queue showed nothing). Adding a player by hand shows on the badge which call the room
+  // makes, so the auto-queue can be pointed at the one DK actually reads.
+  S.dkCalls = [];
+  function note(method, url, body) {
+    var u = String(url || '');
+    if (!/queue|preference/i.test(u)) return;
+    var keys = '';
+    try { keys = Object.keys(JSON.parse(body)).join(','); } catch (e) { keys = body ? 'body' : ''; }
+    S.dkCalls.push((method || 'GET').toUpperCase() + ' ' + u.replace(/^https:\/\/[^/]+/, '').split('?')[0] + (keys ? ' {' + keys + '}' : ''));
+    if (S.dkCalls.length > 3) S.dkCalls.shift();
+    console.log('[BBA] DK queue call', method, u, body);
+  }
   var _fetch = window.fetch;
-  window.fetch = function (req) {
-    try { sniff(typeof req === 'string' ? req : req && req.url); } catch (e) {}
+  window.fetch = function (req, init) {
+    try {
+      var u = typeof req === 'string' ? req : req && req.url;
+      sniff(u);
+      note((init && init.method) || (req && req.method), u, init && init.body);
+    } catch (e) {}
     return _fetch.apply(this, arguments);
   };
-  var _open = XMLHttpRequest.prototype.open;
+  var _open = XMLHttpRequest.prototype.open, _xsend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (method, url) {
-    try { sniff(url); } catch (e) {}
+    try { sniff(url); this.__bba = [method, url]; } catch (e) {}
     return _open.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function (body) {
+    try { if (this.__bba) note(this.__bba[0], this.__bba[1], body); } catch (e) {}
+    return _xsend.apply(this, arguments);
   };
 
   // `anon`: send no cookies. DK answers draftables with Access-Control-Allow-Origin
@@ -190,7 +211,19 @@
     return { byDid: byDid, avail: avail, nameOf: nameOf };
   }
   function fold(x) { return String(x || '').toLowerCase().replace(/[^a-z]/g, ''); }
-  async function autoQueue(st) {
+  async function autoQueue(st, made) {
+    var ix0 = playerIndex(st);
+    var server = ((st.draftQueue || {}).queuedPlayerIds || []).map(Number);
+    S.dkQueue = server.slice(0, 3).map(function (p) { return ix0.nameOf[p] || p; });
+    // The write's own reply said the player was first; the next draftStatus is the
+    // real read-back. If DK's queue does not have him, say so and rewrite (twice).
+    if (S.queuedFirst && S.queuedMade !== made) S.queuedFirst = null;   // a pick since: he may be gone
+    if (S.queuedFirst && server[0] !== S.queuedFirst) {
+      S.queueNote = 'DK queue does NOT show ' + (ix0.nameOf[S.queuedFirst] || S.queuedFirst);
+      S.dropped = (S.dropped || 0) + 1;
+      if ((S.rewrites = (S.rewrites || 0) + 1) <= 2) S.queuedKey = null;
+      S.queuedFirst = null;
+    } else if (S.queuedFirst) S.rewrites = 0;
     var r = await _fetch.call(window, HOST + '/api/playoff/queue/' + S.cid, { credentials: 'omit' });
     if (!r.ok) return;
     var q = (await r.json()).queue;
@@ -219,7 +252,10 @@
     var after = (((await w.json()).draftQueue || {}).queuedPlayerIds || []).map(Number);
     if (after[0] !== want[0]) throw new Error('DK took the queue write but ' + (ix.nameOf[want[0]] || want[0]) + ' is not first');
     S.queuedKey = key;
-    S.queueNote = 'queued ' + (ix.nameOf[want[0]] || q.players[0].name) + ' first' + (missed.length ? ' (' + missed.length + ' unmatched)' : '');
+    S.queuedFirst = want[0];
+    S.queuedMade = made;
+    S.queueNote = 'wrote ' + (ix.nameOf[want[0]] || q.players[0].name) + ' first' + (missed.length ? ' (' + missed.length + ' unmatched)' : '')
+      + (S.dropped ? ' (DK dropped ' + S.dropped + ' write' + (S.dropped > 1 ? 's' : '') + ')' : '');
   }
 
   function later(ms) { if (!S.stopped) setTimeout(tick, ms); }
@@ -252,7 +288,7 @@
         S.sentPicks = made;
       }
       if (!done) {
-        try { await autoQueue(st); } catch (e) { S.queueNote = 'auto-queue failed: ' + (e.message || e); }
+        try { await autoQueue(st, made); } catch (e) { S.queueNote = 'auto-queue failed: ' + (e.message || e); }
       }
       var seat = S.seat ? 'seat ' + S.seat : S.seatKnown === false ? 'seat unknown (set it on /playoff)' : 'seat ?';
       var pool = (S.namesError && !S.names ? ', NO NAMES (' + S.namesError + '; /playoff names them)' : '')
@@ -260,7 +296,9 @@
       // The names and ADP state stays on the badge to the end: "draft complete"
       // alone hid a run whose names had all failed (draft 198275001).
       if (done) { show('draft complete: ' + made + ' picks sent' + pool + '. Click to close.'); return; }
-      show('sending: ' + made + ' of ' + board.length + ' picks, ' + seat + pool + (S.queueNote ? ' · ' + S.queueNote : ''));
+      show('sending: ' + made + ' of ' + board.length + ' picks, ' + seat + pool + (S.queueNote ? ' · ' + S.queueNote : '')
+        + (S.dkQueue ? ' · DK queue: ' + (S.dkQueue.length ? S.dkQueue.join(', ') : 'empty') : '')
+        + (S.dkCalls.length ? ' · DK room called: ' + S.dkCalls[S.dkCalls.length - 1] : ''));
       later(EVERY);
     } catch (e) {
       show(String(e.message || e) + ' (retrying)', true);
