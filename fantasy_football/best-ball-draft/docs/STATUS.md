@@ -999,6 +999,17 @@ Still open:
    a refused playoff week is ARCHIVED but not pushed. Read the week-15 capture output
    before trusting any of it.
 
+   **Settled 2026-12-21 (first week-15 look, via the bookmarklet):** survivors play in
+   new "<name> Round 2" contests, game type **162**, draft group **146156**, 12 teams;
+   v2/megacontests 404s them (SCO126), `v1/leaderboards/{cid}` answers with
+   `leaderBoard` + `lastWinningEntry` (the advance line). No id ties a round entry to
+   its season entry, so `link_rounds` matches the 20-man roster. Game type **301** is
+   DK's January NFL-playoff best ball, not scored until then. While DK blocks this Mac:
+   click **DK Pods** (`tools/make-pods-bookmarklet.py`), then
+   `capture-standings.py --from-pods latest [--push]` (raw file kept in
+   `data/season/raw/`) and `tools/pods-report.py` for who can still catch whom.
+   /season carries all 81 entries through the rounds (`view()`), not just survivors.
+
 Draft `192300034` (2026-07-14, $1M Play Action, no fee) is in history but not on DK —
 probably a cancelled contest. The page lists it rather than dropping it.
 

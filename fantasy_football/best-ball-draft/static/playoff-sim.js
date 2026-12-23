@@ -373,6 +373,14 @@
     return styles;
   }
 
+  /* Bot noise for a round: a number (the same every round, 6 everywhere by default)
+   * or a per-round array (PLAYOFF_LAB row 24, harness only: the real room is tight in
+   * rounds 1-2 and loose in 4-10; the last entry covers any later round). A number
+   * returns itself, so every caller that passes 6 drafts exactly as before. */
+  function noiseAt(noise, round) {
+    return Array.isArray(noise) ? noise[Math.min(round, noise.length) - 1] : noise;
+  }
+
   /* One snake draft by ADP bots: each pick is the available player with the
    * lowest ADP + noise (sd in picks), under per-position caps. `taken` seeds
    * picks already made (a live board). opts.styles: per seat, as above (default
@@ -396,7 +404,7 @@
           if (taken.has(i)) continue;
           const pos = ctx.players[i].pos;
           if ((counts[pos] || 0) >= (caps[pos] ?? 99)) continue;
-          const key = adp[i] + noise * gauss(rng) - (st ? stackBonus(ctx, rosters[s], i, st) : 0);
+          const key = adp[i] + noiseAt(noise, rd + 1) * gauss(rng) - (st ? stackBonus(ctx, rosters[s], i, st) : 0);
           if (key < bestKey) { bestKey = key; best = i; }
         }
         if (best < 0) continue;
@@ -506,7 +514,7 @@
 
   const api = {
     ROUNDS, build, simulateBracket, simulateWorlds, bestLineup, rosterScores,
-    syntheticAdp, adpFromPool, botDraft, STACK_PICKS, STACK_MAX, stackBonus, roomStyles, survivorPools, contestPath, mulberry32, gauss, normCdf,
+    syntheticAdp, adpFromPool, botDraft, noiseAt, STACK_PICKS, STACK_MAX, stackBonus, roomStyles, survivorPools, contestPath, mulberry32, gauss, normCdf,
     weekMean, weekSd, gameImplied, available,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

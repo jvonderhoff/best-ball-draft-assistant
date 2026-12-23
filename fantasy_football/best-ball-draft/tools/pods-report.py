@@ -234,7 +234,15 @@ def main():
             teams.append({'eid': eid, 'mine': eid == me, 'total': total,
                           'dk_total': float(row.get('fantasyPoints') or 0), 'roster': roster, 'live': live})
         teams.sort(key=lambda t: -t['total'])
-        k = a.advance or pod.get('advance')
+        # Who advances = the rows DK pays a "Prize" (an entry into the next round); the
+        # rest get "Cash". NOT lastWinningEntry: in Round 2 that is the last PAID row,
+        # 12 of 12 (2026-12-21). Round 2 advanced 1 in most pods, 2 in the $120K.
+        # Distinct ranks: tied leaders both show a split Prize, and one spot is one spot.
+        prize = len({r.get('rank') for r in pod['leaderboard']
+                    if any(w.get('description') == 'Prize' for w in r.get('winnings') or [])})
+        k = a.advance or prize or pod.get('advance')
+        if k and k >= len(teams or pod['leaderboard']):
+            k = None
         print(f"\n== {pod.get('contest')}  (contest {pod['contest_id']}, {len(teams)} teams, "
               f"advance {k if k else '?'}{'' if pod.get('advance') or not a.advance else ' (from --advance)'})")
         if not teams:

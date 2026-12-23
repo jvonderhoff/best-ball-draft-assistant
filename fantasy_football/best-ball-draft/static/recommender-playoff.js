@@ -105,7 +105,7 @@
     const boards = [];
     for (let b = 0; b < B; b++) {
       const styles = share ? Sim.roomStyles(format.podSize, share, rng) : null;
-      const rs = Sim.botDraft(ctx, adp, { seats: format.podSize, rounds: format.rounds, caps, styles }, rng);
+      const rs = Sim.botDraft(ctx, adp, { seats: format.podSize, rounds: format.rounds, caps, styles, noise: opts.noise }, rng);
       boards.push(rs.map(r => Sim.rosterScores(ctx, r, worlds, format.lineup)));
     }
     const pools = Sim.survivorPools(boards, worlds, S, format.podSize, (opts.seed || 21) + 1);
@@ -196,6 +196,7 @@
       .sort((a, b) => adp[a] - adp[b]);
     for (let pick = fromPick; pick <= total; pick++) {
       const s = seatOfPick(pick, seats);
+      const nz = Sim.noiseAt(noise, Math.ceil(pick / seats));
       const counts = {};
       for (const i of out[s]) counts[ctx.players[i].pos] = (counts[ctx.players[i].pos] || 0) + 1;
       let best = -1, bestKey = Infinity;
@@ -204,10 +205,10 @@
       // ADP-sorted, so beyond ~4 noise sds (plus any stack bonus) past the best key nothing can win.
       for (const i of pool) {
         if (tk.has(i)) continue;
-        if (adp[i] - 4 * noise - reach > bestKey) break;
+        if (adp[i] - 4 * nz - reach > bestKey) break;
         const pos = ctx.players[i].pos;
         if ((counts[pos] || 0) >= (caps[pos] ?? 99)) continue;
-        const key = adp[i] + noise * Sim.gauss(rng) - (st ? Sim.stackBonus(ctx, out[s], i, st) : 0);
+        const key = adp[i] + nz * Sim.gauss(rng) - (st ? Sim.stackBonus(ctx, out[s], i, st) : 0);
         if (key < bestKey) { bestKey = key; best = i; }
       }
       if (best < 0) continue;

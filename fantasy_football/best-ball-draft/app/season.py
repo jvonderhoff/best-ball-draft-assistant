@@ -307,29 +307,63 @@ def view(season: int | None = None) -> dict:
 
     snap = by_week[str(weeks[-1])]
     advance = cfg.get('advance', 2)
-    past = {w: {e['contest_id']: e for e in by_week[str(w)].get('entries') or []}
-            for w in weeks}
-    names = snap.get('players') or {}
     drafts = _stored_drafts(season)
 
+    # The playoff rounds. From week 15 a survivor plays in a NEW contest, and the
+    # capture links it back by roster (`origin_contest_id`, capture-standings.py
+    # link_rounds). Without this the page would list only that week's survivors and
+    # the season's other entries would vanish from it, history and all. So the list
+    # is the last regular week's entries, each carried through the rounds it reached;
+    # an entry missing from the newest round went out after the last one it played.
+    reg = cfg.get('regular_weeks', 14)
+    play_weeks = [w for w in weeks if w > reg]
+    base_week = max((w for w in weeks if w <= reg), default=weeks[-1])
+    base = by_week[str(base_week)]
+    rounds = {w: {(e.get('origin_contest_id') or e['contest_id']): e
+                  for e in by_week[str(w)].get('entries') or []} for w in play_weeks}
+    past = {w: ({e['contest_id']: e for e in by_week[str(w)].get('entries') or []}
+                if w <= reg else rounds[w]) for w in weeks}
+    names = {**(base.get('players') or {}), **(snap.get('players') or {})}
+    seen = set()
+    rows = []
+    for b in base.get('entries') or []:
+        chain = [(w, rounds[w][b['contest_id']]) for w in play_weeks if b['contest_id'] in rounds[w]]
+        seen.update(id(r) for _, r in chain)
+        if chain:
+            w, cur = chain[-1]
+            rows.append((b, cur, len(chain) + 1, w != weeks[-1], w))
+        else:
+            # Out in the regular season, or (with playoff weeks stored) not in round 2.
+            rows.append((b, b, 1, bool(play_weeks) or bool(b.get('eliminated')), base_week))
+    for w in play_weeks:
+        for r in rounds[w].values():
+            if id(r) not in seen:      # a round entry the capture could not link
+                rows.append((r, r, None, w != weeks[-1], w))
+                seen.add(id(r))
+
     entries = []
-    for e in snap['entries']:
-        cid = e['contest_id']
+    for b, e, rnd, out_, last_week in rows:
+        cid = b['contest_id']
         # DK's own advance count for this pod when the capture has one: the playoff
         # rounds are new pods, and 2-of-12 is only measured for the regular season.
         adv = e.get('advance') or advance
-        out_ = bool(e.get('eliminated'))
+        out_ = out_ or bool(e.get('eliminated'))
         margin, line = (None, None) if out_ else _margin(e, adv)
         entries.append({
+            'round': rnd,
+            'round_contest_id': e['contest_id'] if e is not b else None,
+            'last_week': last_week,
+            'unlinked': rnd is None,
             'contest_id': cid,
-            'contest': short_contest(e.get('contest')),
+            'contest': short_contest(b.get('contest')),
             'contest_full': e.get('contest'),
-            'entry_fee': e.get('entry_fee'),
+            'entry_fee': b.get('entry_fee'),
             'drafted_at': (drafts.get(cid) or {}).get('drafted_at'),
             'rank': e['rank'],
             'points': e['points'],
             'line': line,
             'margin': margin,
+            'advance': adv,
             'advancing': not out_ and 0 < e['rank'] <= adv,
             'eliminated': out_,
             'ranks': [(past[w].get(cid) or {}).get('rank') for w in weeks],
