@@ -2564,6 +2564,48 @@ def playoff_push(draft_id):
                     'pool_pending': dg in _playoff_pool_pending})
 
 
+_playoff_queue = {}          # contest id -> {'pick', 'players', 'at'}: the top rows /playoff wants queued
+_PLAYOFF_QUEUE_TTL = 600
+
+
+@app.route('/api/playoff/queue/<draft_id>', methods=['POST', 'GET'])
+def playoff_queue(draft_id):
+    """Auto-queue: /playoff POSTs its top rows for the pick on my clock, and the
+    bookmark on the DK tab GETs them every 3 s and writes them to the front of
+    the DK queue, so DK's autopick takes the tool's pick if I am away (draft
+    199127460, 2026-12-23, half on autopick).
+
+    Open like /api/playoff/push, and as small: one list of at most 10 players per
+    contest, in memory, gone on restart. The GET answers only while the list is
+    for the board's NEXT pick (as the bookmark last pushed it): a list made for
+    my last turn must never be queued for this one."""
+    did = str(draft_id)
+    if not did.isdigit():
+        return jsonify({'ok': False, 'error': 'need a numeric draft id'}), 400
+    if request.method == 'POST':
+        body = request.get_json(silent=True) or {}
+        pick = body.get('pick')
+        players = body.get('players')
+        if not isinstance(pick, int) or not isinstance(players, list):
+            return jsonify({'ok': False, 'error': 'need pick (int) and players (list)'}), 400
+        keep = []
+        for p in players[:10]:
+            if not isinstance(p, dict):
+                continue
+            dk = str(p.get('dk_id') or '')
+            dk = dk[3:] if dk.startswith('dk_') else dk
+            keep.append({'draftable_id': dk if dk.isdigit() else None,
+                         'name': str(p.get('name') or '')[:80], 'team': str(p.get('team') or '').upper()[:4]})
+        _playoff_queue[did] = {'pick': pick, 'players': keep, 'at': time.time()}
+        return jsonify({'ok': True, 'pick': pick, 'players': len(keep)})
+    q = _playoff_queue.get(did)
+    b = _playoff_pushed.get(did)
+    nxt = len(b['picks']) + 1 if b else None
+    if not q or time.time() - q['at'] > _PLAYOFF_QUEUE_TTL or q['pick'] != nxt:
+        return jsonify({'ok': True, 'queue': None, 'next_pick': nxt})
+    return jsonify({'ok': True, 'queue': q, 'next_pick': nxt})
+
+
 _playoff_draft_saved = {}    # draft id -> (picks saved, when, nameless) for the throttle
 _PLAYOFF_DRAFT_SAVE_S = 20   # a fast draft pushes every 3 s; one Postgres write per 20 s is plenty
 _playoff_draft_first = {}    # draft id -> when it was first saved (kept across rewrites)

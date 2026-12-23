@@ -144,6 +144,7 @@
   <div class="row">
     <label>DK draft id <input id="draftId" class="num" placeholder="contest"></label>
     <button id="connectBtn">Follow live draft</button>
+    <label title="While you follow a live draft, the BBA bookmark on the DK tab puts the top rows at the front of your DK queue, so autopick takes the tool's pick if you step away. Needs this page and the bookmark both running."><input type="checkbox" id="autoQueue" checked> Auto-queue top pick</label>
     <label class="full">Draft group <input id="dgId" class="num" placeholder="for ADP"></label>
     <button id="poolBtn" class="full">Load DK pool</button>
     <label>My seat <select id="mySeat"></select></label>
@@ -781,6 +782,33 @@ function avoided() {
   return new Set($('avoid').value.toUpperCase().split(/[^A-Z]+/).filter(Boolean));
 }
 
+/* Auto-queue (the user, 2026-12-23: away for half of draft 199127460, so DK's autopick
+ * drafted by DK's ADP). Posts the top rows to the server; the bookmark on the DK tab
+ * reads them back every 3 s and puts them at the FRONT of the DK queue, ahead of
+ * anything queued by hand, so autopick takes the tool's pick if the clock runs out.
+ * Display side only: nothing re-ranks. Five rows, not one, in case a later DK pick
+ * lands first. Only on my clock (refresh() renders rows nowhere else), and the
+ * server serves the list only for the pick it was made for, so a stale list from
+ * the last turn never reaches the queue. */
+const QUEUE_N = 5;
+function queueTop(shown) {
+  if (!S.draftId || !$('autoQueue').checked || !shown.length) return;
+  const P = S.ctx.players;
+  const dk = new Map(((S.pool && S.pool.players) || []).map(p => [p.gsis_id, p.dk_id]));
+  const players = shown.slice(0, QUEUE_N).map(r => {
+    const p = P[r.idx];
+    return { gsis_id: p.gsis_id, dk_id: dk.get(p.gsis_id) || null, name: p.name, team: p.team };
+  });
+  const key = `${S.draftId}|${nextPick()}|${players.map(x => x.gsis_id).join(',')}`;
+  if (key === S.queueKey) return;
+  S.queueKey = key;
+  fetch(`/api/playoff/queue/${encodeURIComponent(S.draftId)}`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pick: nextPick(), players }) })
+    .catch(() => { S.queueKey = null; });
+}
+$('autoQueue').checked = localStorage.getItem('bba_playoff_autoqueue') !== 'false';
+$('autoQueue').onchange = () => { localStorage.setItem('bba_playoff_autoqueue', String($('autoQueue').checked)); S.queueKey = null; };
+
 function renderRecs(out, f, ms, sv) {
   const P = S.ctx.players;
   const evMode = out.key === 'ev';
@@ -794,6 +822,7 @@ function renderRecs(out, f, ms, sv) {
   const live = out.results.filter(r => teamOdds(P[r.idx].team).make > 0);
   const nDead = out.results.length - live.length;
   const shown = live.slice(0, 12);
+  queueTop(shown);
   const vary = varyPick(shown);
   const nTie = shown.filter(r => r.tie).length;
   // "vs top": the value the ≈ mark is computed on (markTies on out.key), as a share

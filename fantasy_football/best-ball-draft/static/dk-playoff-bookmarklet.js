@@ -15,6 +15,11 @@
  *   /mycontests (same origin)       your entry id and draft group for this contest
  *   draftStatus every 3 s           the board: every slot, with userKey and pick
  *   draftables + playerpool, once   names for the board, and DK's ADP for /playoff
+ * And writes one thing, the auto-queue (2026-12-23): when /playoff has posted its top
+ * rows for the pick on my clock (GET /api/playoff/queue), they go to the FRONT of
+ * the DK queue, so DK's autopick takes the tool's pick if I am away. Same endpoint and
+ * body DK's own room uses (app/data/api_fetcher.py write_dk_queue says why the
+ * whole list is sent, and why a 200 proves nothing: the queue is read back).
  * Your seat is worked out on the server, from your DK user id it already holds.
  */
 (function () {
@@ -171,6 +176,52 @@
     S.lastSent = Date.now();
   }
 
+  // Auto-queue. DK's queue is keyed on playerId; draftStatus carries every
+  // draftableId per player, so the translation needs no extra call. A row with no
+  // draftable id (no DK pool on /playoff) is matched by name + team on the names.
+  function playerIndex(st) {
+    var byDid = {}, avail = {}, nameOf = {};
+    (((st.playerPool || {}).draftablePlayers) || []).forEach(function (p) {
+      if (!p.playerId) return;
+      avail[p.playerId] = !!p.isAvailable;
+      nameOf[p.playerId] = p.displayName;
+      (p.draftableRosterPositions || []).forEach(function (r) { if (r && r.draftableId) byDid[r.draftableId] = p.playerId; });
+    });
+    return { byDid: byDid, avail: avail, nameOf: nameOf };
+  }
+  function fold(x) { return String(x || '').toLowerCase().replace(/[^a-z]/g, ''); }
+  async function autoQueue(st) {
+    var r = await _fetch.call(window, HOST + '/api/playoff/queue/' + S.cid, { credentials: 'omit' });
+    if (!r.ok) return;
+    var q = (await r.json()).queue;
+    if (!q || !q.players || !q.players.length) return;
+    var key = q.pick + '|' + q.at;
+    if (key === S.queuedKey) return;
+    var ix = playerIndex(st), want = [], missed = [];
+    q.players.forEach(function (p) {
+      var pid = p.draftable_id && ix.byDid[p.draftable_id];
+      if (!pid && S.names) {
+        for (var did in S.names) {
+          var n = S.names[did];
+          if (fold(n.name) === fold(p.name) && String(n.team).toUpperCase() === p.team) { pid = ix.byDid[did]; break; }
+        }
+      }
+      if (!pid) missed.push(p.name);
+      else if (ix.avail[pid] !== false && want.indexOf(pid) < 0) want.push(pid);
+    });
+    if (!want.length) { S.queueNote = 'auto-queue: no match (' + missed.join(', ') + ')'; S.queuedKey = key; return; }
+    var before = ((st.draftQueue || {}).queuedPlayerIds || []).map(Number);
+    var list = want.concat(before.filter(function (x) { return want.indexOf(x) < 0; }));
+    var w = await _fetch.call(window, 'https://api.draftkings.com/drafts/v1/snake/' + S.cid + '/entries/' + S.eid
+      + '/draftPreferences/queue/players?format=json', { method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerIds: list }) });
+    if (!w.ok) throw new Error('DK queue write HTTP ' + w.status);
+    var after = (((await w.json()).draftQueue || {}).queuedPlayerIds || []).map(Number);
+    if (after[0] !== want[0]) throw new Error('DK took the queue write but ' + (ix.nameOf[want[0]] || want[0]) + ' is not first');
+    S.queuedKey = key;
+    S.queueNote = 'queued ' + (ix.nameOf[want[0]] || q.players[0].name) + ' first' + (missed.length ? ' (' + missed.length + ' unmatched)' : '');
+  }
+
   function later(ms) { if (!S.stopped) setTimeout(tick, ms); }
 
   async function tick() {
@@ -200,13 +251,16 @@
         await send(board);
         S.sentPicks = made;
       }
+      if (!done) {
+        try { await autoQueue(st); } catch (e) { S.queueNote = 'auto-queue failed: ' + (e.message || e); }
+      }
       var seat = S.seat ? 'seat ' + S.seat : S.seatKnown === false ? 'seat unknown (set it on /playoff)' : 'seat ?';
       var pool = (S.namesError && !S.names ? ', NO NAMES (' + S.namesError + '; /playoff names them)' : '')
         + (S.poolSent ? ', ADP sent' : S.poolError ? ', no ADP (' + S.poolError + ')' : '');
       // The names and ADP state stays on the badge to the end: "draft complete"
       // alone hid a run whose names had all failed (draft 198275001).
       if (done) { show('draft complete: ' + made + ' picks sent' + pool + '. Click to close.'); return; }
-      show('sending: ' + made + ' of ' + board.length + ' picks, ' + seat + pool);
+      show('sending: ' + made + ' of ' + board.length + ' picks, ' + seat + pool + (S.queueNote ? ' · ' + S.queueNote : ''));
       later(EVERY);
     } catch (e) {
       show(String(e.message || e) + ' (retrying)', true);
