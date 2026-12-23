@@ -177,6 +177,21 @@ module.exports = {
       return [best, ...res.filter(r => r !== best)];
     },
   }),
+
+  // Spread tie-break (ledger 34, 2026-12-23; NO EFFECT on real postseasons, every
+  // number under 0.5 se, ~150 of 1,440 picks moved): among rows with pFinal >= t x the top row,
+  // take the one whose team I hold FEWEST of; equal counts keep the tool's order. Row
+  // 23: on real November seasons the tool turns round 2 into the final at half the
+  // bots' rate (12.1% vs 23.3%), as if the model is too sure of the teams it stacks;
+  // row 9's stack bonus lost on reach-final. This leans the other way, but only inside
+  // the band the tool cannot tell apart (rows 21, 31), never as a multiplier.
+  spreadtie: (t = 0.95) => ({
+    rank: (res, st) => {
+      const n = r => st.mine[st.P[r.idx].team] || 0;
+      const best = res.filter(r => r.pFinal >= t * res[0].pFinal).reduce((x, r) => n(r) < n(x) ? r : x, res[0]);
+      return [best, ...res.filter(r => r !== best)];
+    },
+  }),
 };
 
 // P(team is a 1 seed): share of the simulated seasons (mid-season files) or the real
