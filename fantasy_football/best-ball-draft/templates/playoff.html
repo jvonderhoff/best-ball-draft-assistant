@@ -59,7 +59,7 @@
     /* Rows the model cannot tell from the top pick (markTies) vs rows it can. */
     .tie { display: inline-block; width: 12px; color: var(--muted); }
     tr.notie td { opacity: 0.6; }
-    .vary { color: var(--accent); font-size: 0.8em; font-weight: 700; }
+    .vary, .lean { color: var(--accent); font-size: 0.8em; font-weight: 700; }
     .verdict { font-size: 1.05em; margin: 4px 0 6px; }
     .scroll { max-height: 420px; overflow-y: auto; }
     /* Seven columns do not fit a phone: the tables scroll inside their card
@@ -823,6 +823,12 @@ function renderRecs(out, f, ms, sv) {
   const nDead = out.results.length - live.length;
   const shown = live.slice(0, 12);
   queueTop(shown);
+  // ▲ stack (the user, 2026-12-24): the row a small lean toward teams I hold would take
+  // (PlayoffRec.stackLean, PLAYOFF_LAB row 40). Display only: the order, ≈ and the
+  // auto-queue above are untouched. Always visible: added below the 12 when he ranks
+  // lower, and shown in the simple view even when it lists only the top pick.
+  const lean = PlayoffRec.stackLean(live, out.key, P, myTeams);
+  if (lean && !shown.includes(lean.r)) shown.push(lean.r);
   const vary = varyPick(shown);
   const nTie = shown.filter(r => r.tie).length;
   // "vs top": the value the ≈ mark is computed on (markTies on out.key), as a share
@@ -844,18 +850,21 @@ function renderRecs(out, f, ms, sv) {
   let nt = 0;
   const inSimple = shown.map((r, k) => clear ? k === 0 : (r.tie && nt++ < SIMPLE_TIES));
   const nSimple = inSimple.filter(Boolean).length;
+  if (lean) inSimple[shown.indexOf(lean.r)] = true;
   const verdict = !shown.length ? ''
     : clear ? `<div class="msg simple-only verdict"><b>Take ${esc(P[shown[0].idx].name)}.</b> No other player is close.</div>`
     : `<div class="msg simple-only verdict"><b>${nSimple} about equal${nTie > nSimple ? ` (top ${nSimple} of ${nTie})` : ''}.</b> Their order is noise: any is a fair pick, so take one that fits your stacks.</div>`;
+  const leanLine = lean ? `<div class="msg simple-only"><b>▲ To stack, take ${esc(P[lean.r.idx].name)}.</b> You hold ${lean.held} from ${esc(P[lean.r.idx].team)}; he is worth ${pct(share(lean.r), 0)} of the top pick.</div>` : '';
   const rows = shown.map((r, k) => {
     const p = P[r.idx];
     const o = teamOdds(p.team);
     const tie = r.tie ? '<span class="tie" title="Within the simulator\'s noise of the top pick">≈</span>' : '<span class="tie"></span>';
     const vb = vary && vary.r === r ? ` <span class="vary" title="${esc(vary.why)}">◆ vary</span>` : '';
+    const lb = lean && lean.r === r ? ` <span class="lean" title="you hold ${lean.held} of his team; worth ${pct(share(lean.r), 0)} of the top pick">▲ stack</span>` : '';
     const fill = fillsWk1(r.idx, wk);
     const nb = fill ? ` <span class="need" title="fills your empty wild-card-week ${fill} slot">wk1 ${fill}</span>` : '';
     return `<tr class="click${k === 0 ? ' top' : ''}${r.tie ? '' : ' notie'}${inSimple[k] ? '' : ' full'}" data-idx="${r.idx}">
-      <td>${tie}${posTag(p)}${esc(p.name)}${availTag(p)}${vb}${nb}</td><td>${teamChip(p.team, myTeams)}</td>
+      <td>${tie}${posTag(p)}${esc(p.name)}${availTag(p)}${lb}${vb}${nb}</td><td>${teamChip(p.team, myTeams)}</td>
       <td class="n">${S.adp[r.idx] ? S.adp[r.idx].toFixed(1) : '—'}</td>
       <td class="n${S.wc[r.idx] < 0.5 ? ' warn' : ''}">${pct(S.wc[r.idx], 0)}</td>
       <td class="n full${o.bye >= 0.3 ? ' warn' : ''}">${pct(o.bye, 0)}</td>${nextCell(r.idx)}
@@ -867,7 +876,7 @@ function renderRecs(out, f, ms, sv) {
   const steady = out.m >= REFINE_TO
     ? `Settled on ${out.m} simulated drafts.`
     : `Settling: ${out.m} of ${REFINE_TO} simulated drafts — the top rows can still move.`;
-  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
+  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}${leanLine}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
     <th class="n" title="P(he plays wild-card week): his team makes the playoffs without a bye, and he is playing">Wk1</th>
     <th class="n full" title="P(his team has a round-1 bye: zero in round 1)">Bye</th>
     <th class="n" title="P(he is still there at your next pick${sv ? ` (#${sv.next})` : ''}) if you pass now">Next</th>
@@ -885,6 +894,7 @@ function renderRecs(out, f, ms, sv) {
     <b>Wk1</b>: his chance to play wild-card week. <b>In</b>, <b>Bye</b>, <b>G</b>: his team's chance to make the playoffs, to have a round-1 bye (zero in round 1), and its expected games.
     ${nTie > 1 ? `<b>≈</b> ${nTie} rows within ${Math.round((1 - PlayoffRec.TIE_RATIO) * 100)}% of the top's value: inside the simulator's noise, so their order means little and any of them is a fair pick.`
       : `No other row is within ${Math.round((1 - PlayoffRec.TIE_RATIO) * 100)}% of the top's value.`}
+    ${lean ? `<b>▲ stack</b>: the pick a 10%-per-teammate lean would take. It helped in simulated contests; real postseasons are too few to prove it. The order does not use it.` : ''}
     ${vary ? `<b>◆ vary</b>: the tied pick your finished entries use least (${esc(vary.why)}); take it to keep entries from looking alike.` : ''}
     ${avoided().size ? `Avoiding ${esc([...avoided()].join(' '))}.` : ''}</div>`;
   for (const tr of $('recs').querySelectorAll('tr.click')) tr.onclick = () => draft(+tr.dataset.idx);

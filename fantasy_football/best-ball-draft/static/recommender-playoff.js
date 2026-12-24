@@ -625,7 +625,27 @@
     return out.sort((x, y) => y.pMeet - x.pMeet);
   }
 
-  const api = { PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
+  /* The stacking lean (PLAYOFF_LAB row 40; the user, 2026-12-24: "add it as a marker").
+   * The row with the best value x (1 + STACK_LEAN x teammates already mine), or null when
+   * that is the top row anyway. A MARKER only: nothing here re-ranks. In simulated
+   * contests on DK's 2026-12-23 ADP, taking it every pick raised winnings about 20% (two
+   * batches of 180 drafts, assumed prize tables) at no cost in P(final); 0.15-0.25 did no
+   * better this year. Real postseasons cannot confirm it (one champion a season).
+   * results: recommend()'s rows, best first. mine: {team: players I hold}. */
+  const STACK_LEAN = 0.1;
+  function stackLean(results, key, players, mine) {
+    const top = results[0];
+    if (!top || !(top[key] > 0)) return null;
+    const held = r => mine[players[r.idx].team] || 0;
+    let best = top, bv = top[key] * (1 + STACK_LEAN * held(top));
+    for (const r of results) {
+      const v = r[key] * (1 + STACK_LEAN * held(r));
+      if (v > bv) { best = r; bv = v; }
+    }
+    return best === top ? null : { r: best, held: held(best) };
+  }
+
+  const api = { stackLean, STACK_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);

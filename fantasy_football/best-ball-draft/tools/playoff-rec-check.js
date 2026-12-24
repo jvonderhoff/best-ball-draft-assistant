@@ -53,6 +53,16 @@ let t0 = Date.now();
 const field = Rec.buildField(ctx, worlds, adp, format);
 console.log(`field built in ${Date.now() - t0} ms (${field.boards} boards, ${field.S} survivors/world)`);
 
+// ── 0. the stacking marker (Rec.stackLean) never moves the order ─────────────
+{
+  const P = [{ team: 'A' }, { team: 'B' }, { team: 'C' }];
+  const res = [{ idx: 0, pFinal: 1 }, { idx: 1, pFinal: 0.92 }, { idx: 2, pFinal: 0.8 }];
+  const pick = mine => { const x = Rec.stackLean(res, 'pFinal', P, mine); return x ? x.r.idx : null; };
+  const got = [pick({}), pick({ B: 1 }), pick({ C: 2 }), pick({ C: 3 }), pick({ A: 1, B: 1 })];
+  check('stack marker', JSON.stringify(got) === '[null,1,null,2,null]' && res.map(r => r.idx).join('') === '012',
+    `none held, 92% with 1, 80% with 2, 80% with 3, top is a teammate too: ${JSON.stringify(got)}`);
+}
+
 // ── 1. computed vs sampled ──────────────────────────────────────────────────
 {
   const rng = Sim.mulberry32(77);
