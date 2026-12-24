@@ -154,6 +154,12 @@ python3 tools/preflight.py --playoff
    when your pick is on the clock or at most two away, every 6 seconds otherwise; the
    bar says `DK read N s ago`, so a stalled feed shows. The draft id is not remembered
    across a reload: press *Follow live draft* again.
+   - **Likely picks show two picks before your turn** (since 2026-12-23), with each
+     player's chance to still be there. On your turn that list stays, less anyone taken,
+     until the real table replaces it. With *Auto-queue* on, it is also ready for DK's
+     queue the moment your clock starts.
+   - **Queue ▲ stack first** (off by default): when a row carries the ▲ stack marker, he
+     goes ahead of the top picks in DK's queue. Off, autopick takes the top pick.
 5. Read the bar before trusting a row:
    - **seeds** must be final
    - **ADP** must be DK, not SYNTHETIC

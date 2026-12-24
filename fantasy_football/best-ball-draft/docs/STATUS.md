@@ -11,6 +11,24 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-12-23: playoff — likely picks before my turn; auto-queue can take the ▲ stack row
+
+The user's picks from a list of ideas for easier drafting (`templates/playoff.html`,
+`startEarly`, `queueTop`).
+
+- From two picks away the page runs the usual 24 simulated drafts as if the pick were
+  mine now, and lists the likely picks with P(still there). On my turn the list stays,
+  less anyone taken, until the real table replaces it. The real table is computed from
+  scratch, so the recommendation itself is unchanged.
+- The early list is posted to the auto-queue for MY pick number, which the server serves
+  only once that pick is up.
+- "Queue ▲ stack first" is off by default: the lean is a simulated gain (PLAYOFF_LAB row
+  40). It changes what autopick takes, never the page's order.
+- Tested on a replay of draft 199139349 through the local app, at picks 5, 29, 32 and 53.
+  Live drafts only, and only when the workers run.
+
+---
+
 ## 2026-11-30: playoff lab — four teams only LOSES badly; the wider candidate list does not confirm
 
 **Asked:** confirm the ideas pass's survivor (ledger row 20, `cands:40`) and test the

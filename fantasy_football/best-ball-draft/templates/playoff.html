@@ -145,6 +145,7 @@
     <label>DK draft id <input id="draftId" class="num" placeholder="contest"></label>
     <button id="connectBtn">Follow live draft</button>
     <label title="While you follow a live draft, the BBA bookmark on the DK tab puts the top rows at the front of your DK queue, so autopick takes the tool's pick if you step away. Needs this page and the bookmark both running."><input type="checkbox" id="autoQueue" checked> Auto-queue top pick</label>
+    <label title="Off: autopick takes the page's top pick. On: when a row carries the ▲ stack marker, that player goes first in your DK queue and the top picks follow. The marker's gain showed up in simulated contests only."><input type="checkbox" id="queueStack"> Queue ▲ stack first</label>
     <label class="full">Draft group <input id="dgId" class="num" placeholder="for ADP"></label>
     <button id="poolBtn" class="full">Load DK pool</button>
     <label>My seat <select id="mySeat"></select></label>
@@ -556,16 +557,21 @@ async function refresh() {
   if (onClock() !== S.mySeat) {
     const mine = myNextPick();
     $('recMeta').textContent = '';
+    if (S.draftId && Pool.ok && mine !== null && mine - nextPick() <= EARLY_PICKS) { startEarly(token, mine); return; }
     $('recs').innerHTML = `<div class="msg">Seat ${onClock() + 1} is on the clock. Your next pick is
       <b>#${mine}</b>, ${mine - nextPick()} pick${mine - nextPick() === 1 ? '' : 's'} away.
-      ${S.draftId ? 'Recommendations appear when it comes up (picks refresh every 3 s near your turn, 6 s otherwise).'
+      ${S.draftId ? `Likely picks appear ${EARLY_PICKS} picks before it (picks refresh every 3 s near your turn, 6 s otherwise).`
                   : 'Press <b>Bots to my turn</b>, or click players to draft them for the seat on the clock.'}</div>`;
     return;
   }
-  if (!S.field) $('recs').textContent = 'Building the field (bot boards and later-round opponents, a few seconds once per draft)…';
+  // The list worked out while others were picking, less anyone taken since, stands
+  // until this pick's own first table replaces it.
+  const early = earlyRows(nextPick());
+  if (early) renderEarly(early, 0);
+  else if (!S.field) $('recs').textContent = 'Building the field (bot boards and later-round opponents, a few seconds once per draft)…';
   await ensureField();
   if (token !== S.recToken) return;
-  $('recs').textContent = 'Thinking…';
+  if (!early) $('recs').textContent = 'Thinking…';
   await nextTick();
   if (token !== S.recToken) return;
   const f = format();
@@ -588,6 +594,67 @@ async function refresh() {
   renderRecs(out, f, performance.now() - t0, sv);
   // Not awaited: a live draft's poll loop awaits refresh() and must keep polling.
   refine(token, f, board, opts, runs, sv, t0);
+}
+
+/* Likely picks, before my turn (the user, 2026-12-23: a 30 s clock, and the page was
+ * blank until it started). From EARLY_PICKS away the same 24 simulated drafts run as
+ * if the pick were mine now, on the board as it stands. The picks still to come before
+ * mine are left out of the rosters, so those seats are a player short: the same for
+ * every row. What they may take is shown instead, as "Still there". This is a
+ * preview: on my turn the real table is computed from scratch and replaces it.
+ * Live drafts only, and only with workers (on the page's own thread it would stall
+ * the polling that says my turn has come). */
+const EARLY_PICKS = 2, EARLY_ROWS = 6;
+function earlyKey(pick) { return [S.draftId, S.mySeat, pick, $('preset').value, $('avoid').value].join('|'); }
+async function startEarly(token, pick) {
+  const away = pick - nextPick();
+  const prev = earlyRows(pick);
+  if (prev) renderEarly(prev, away);
+  else $('recs').textContent = `Your pick is ${away} away. Working out likely picks…`;
+  await ensureField();
+  if (token !== S.recToken) return;
+  const f = format(), rs = rosters(), taken = S.picks.map(p => p.idx);
+  const board = { mySeat: S.mySeat, rosters: rs, taken, nextPick: pick };
+  // survival() starts one past the pick it is given: from the pick on the clock to mine.
+  const sv = PlayoffRec.survival(S.ctx, S.adp, { ...board, nextPick: nextPick() - 1 }, f, null);
+  recParallel(token, f, board, [...avoided()], stackInclude(new Set(taken)), performance.now(), out => {
+    S.early = { key: earlyKey(pick), out, left: sv && sv.left };
+    const e = earlyRows(pick);
+    // Posted for MY pick, and the server serves a list only when that pick is up, so
+    // DK's queue is filled as soon as my clock starts. More rows than on my turn:
+    // some may be gone, and the bookmark skips those.
+    queueTop(e.rows, e.lean, pick, QUEUE_N + EARLY_PICKS);
+    renderEarly(e, away);
+  });
+}
+/* The early list for this pick, without players taken (or avoided) since; null if none. */
+function earlyRows(pick) {
+  const e = S.early;
+  if (!S.draftId || !e || e.key !== earlyKey(pick)) return null;
+  const P = S.ctx.players, taken = new Set(S.picks.map(p => p.idx));
+  const rows = e.out.results.filter(r => !taken.has(r.idx) && teamOdds(P[r.idx].team).make > 0);
+  if (!rows.length) return null;
+  return { rows, key: e.out.key, m: e.out.m, left: e.left, lean: PlayoffRec.stackLean(rows, e.out.key, P, myTeamCounts()) };
+}
+function renderEarly(e, away) {
+  const P = S.ctx.players, mine = myTeamCounts(), top = e.rows[0];
+  const shown = e.rows.slice(0, EARLY_ROWS);
+  if (e.lean && !shown.includes(e.lean.r)) shown.push(e.lean.r);
+  const here = r => (away && e.left ? e.left[r.idx] : null);
+  const body = shown.map(r => {
+    const p = P[r.idx], x = here(r), share = top[e.key] > 0 ? r[e.key] / top[e.key] : 0;
+    const lb = e.lean && e.lean.r === r ? ` <span class="lean" title="you hold ${e.lean.held} of his team">▲ stack</span>` : '';
+    return `<tr${r === top ? ' class="top"' : ''}><td>${posTag(p)}${esc(p.name)}${availTag(p)}${lb}</td><td>${teamChip(p.team, mine)}</td>
+      <td class="n">${S.adp[r.idx] ? S.adp[r.idx].toFixed(1) : '—'}</td>
+      ${away ? `<td class="n${x === null ? '' : x < 0.25 ? ' bad' : x < 0.6 ? ' warn' : ''}">${x === null ? '—' : pct(x, 0)}</td>` : ''}
+      <td class="n">${pct(share, 0)}</td></tr>`;
+  }).join('');
+  const head = away ? `<b>Your pick is ${away} away.</b> Likely picks if they are still there:`
+    : '<b>Your pick.</b> This is the early list, updating now…';
+  $('recs').innerHTML = `<div class="msg verdict">${head}</div>
+    <table id="early"><tr><th>Player</th><th>Team</th><th class="n">ADP</th>${away ? '<th class="n" title="chance he is still there when your turn comes">Still there</th>' : ''}
+    <th class="n" title="his value as a share of the first row's">vs top</th></tr>${body}</table>
+    ${away ? `<div class="refine">${e.m} of ${REFINE_TO} simulated drafts. The list is worked out again on your turn.</div>` : ''}`;
 }
 
 /* The focus stage (PLAYOFF_LAB #27): the screen run's best FOCUS_KEEP, plus any
@@ -617,12 +684,14 @@ async function refine(token, f, board, opts, runs, sv, t0) {
 }
 
 /* The same 24 drafts as refine(), seeds 1000-1023, on the workers. Merged in
- * seed order, so the table does not depend on which worker finished first. */
-async function recParallel(token, f, board, avoid, include, t0) {
+ * seed order, so the table does not depend on which worker finished first.
+ * onTable: takes each merged table instead of renderRecs (startEarly). */
+async function recParallel(token, f, board, avoid, include, t0, onTable) {
   const runs = new Map();
   let sv;
   const draw = () => {
     const out = PlayoffRec.mergeRuns([...runs.keys()].sort((a, b) => a - b).map(s => runs.get(s)));
+    if (onTable) { onTable(out); return; }
     if (sv === undefined) sv = survivalFor(f, board, out);
     renderRecs(out, f, performance.now() - t0, sv);
   };
@@ -787,27 +856,34 @@ function avoided() {
  * reads them back every 3 s and puts them at the FRONT of the DK queue, ahead of
  * anything queued by hand, so autopick takes the tool's pick if the clock runs out.
  * Display side only: nothing re-ranks. Five rows, not one, in case a later DK pick
- * lands first. Only on my clock (refresh() renders rows nowhere else), and the
- * server serves the list only for the pick it was made for, so a stale list from
- * the last turn never reaches the queue. */
+ * lands first. Posted on my clock and, from startEarly, just before it; the server
+ * serves the list only for the pick it was made for, so neither an early list nor a
+ * stale one from the last turn reaches the queue at the wrong time.
+ * "Queue ▲ stack first" (the user, 2026-12-23; off by default, because the lean is
+ * unproven on real postseasons) puts the marked row ahead of the top rows. */
 const QUEUE_N = 5;
-function queueTop(shown) {
+function queueTop(shown, lean, pick = nextPick(), n = QUEUE_N) {
+  S.requeue = () => { if (S.draftId && nextPick() <= pick) queueTop(shown, lean, pick, n); };
   if (!S.draftId || !$('autoQueue').checked || !shown.length) return;
   const P = S.ctx.players;
   const dk = new Map(((S.pool && S.pool.players) || []).map(p => [p.gsis_id, p.dk_id]));
-  const players = shown.slice(0, QUEUE_N).map(r => {
+  const rows = lean && $('queueStack').checked ? [lean.r, ...shown.filter(r => r !== lean.r)] : shown;
+  const players = rows.slice(0, n).map(r => {
     const p = P[r.idx];
     return { gsis_id: p.gsis_id, dk_id: dk.get(p.gsis_id) || null, name: p.name, team: p.team };
   });
-  const key = `${S.draftId}|${nextPick()}|${players.map(x => x.gsis_id).join(',')}`;
+  const key = `${S.draftId}|${pick}|${players.map(x => x.gsis_id).join(',')}`;
   if (key === S.queueKey) return;
   S.queueKey = key;
   fetch(`/api/playoff/queue/${encodeURIComponent(S.draftId)}`, { method: 'POST',
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pick: nextPick(), players }) })
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pick, players }) })
     .catch(() => { S.queueKey = null; });
 }
 $('autoQueue').checked = localStorage.getItem('bba_playoff_autoqueue') !== 'false';
-$('autoQueue').onchange = () => { localStorage.setItem('bba_playoff_autoqueue', String($('autoQueue').checked)); S.queueKey = null; };
+$('autoQueue').onchange = () => { localStorage.setItem('bba_playoff_autoqueue', String($('autoQueue').checked)); S.queueKey = null; if (S.requeue) S.requeue(); };
+$('queueStack').checked = localStorage.getItem('bba_playoff_queue_stack') === 'true';
+// Sent again at once: a settled table does not redraw, so waiting for one would miss this pick.
+$('queueStack').onchange = () => { localStorage.setItem('bba_playoff_queue_stack', String($('queueStack').checked)); if (S.requeue) S.requeue(); };
 
 function renderRecs(out, f, ms, sv) {
   const P = S.ctx.players;
@@ -822,12 +898,12 @@ function renderRecs(out, f, ms, sv) {
   const live = out.results.filter(r => teamOdds(P[r.idx].team).make > 0);
   const nDead = out.results.length - live.length;
   const shown = live.slice(0, 12);
-  queueTop(shown);
   // ▲ stack (the user, 2026-12-24): the row a small lean toward teams I hold would take
-  // (PlayoffRec.stackLean, PLAYOFF_LAB row 40). Display only: the order, ≈ and the
-  // auto-queue above are untouched. Always visible: added below the 12 when he ranks
+  // (PlayoffRec.stackLean, PLAYOFF_LAB row 40). Display only: the order and ≈ are
+  // untouched, and the auto-queue too unless "Queue ▲ stack first" is on. Always visible: added below the 12 when he ranks
   // lower, and shown in the simple view even when it lists only the top pick.
   const lean = PlayoffRec.stackLean(live, out.key, P, myTeams);
+  queueTop(shown, lean);
   if (lean && !shown.includes(lean.r)) shown.push(lean.r);
   const vary = varyPick(shown);
   const nTie = shown.filter(r => r.tie).length;
@@ -1307,6 +1383,7 @@ $('connectBtn').onclick = async () => {
   // page kept showing the previous practice mock's roster and recommendations as
   // if they were this draft's (the user, draft 198275001, 2026-11-26).
   S.picks = []; S.picksMade = -1; S.lastPull = null; S.dkAge = null; S.poolTried = false; S.namesAt = 0; S.namesError = null;
+  S.early = null; S.requeue = null;
   pollLoop(S.pollToken);
 };
 // The bookmark carries this server's origin, so it sends to whichever copy of
