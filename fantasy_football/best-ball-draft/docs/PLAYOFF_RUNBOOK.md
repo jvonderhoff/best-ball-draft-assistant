@@ -146,14 +146,17 @@ python3 tools/preflight.py --playoff
      draft that has not started ("looking for your entry" that never clears).
    - Keep the DK tab in its own window, visible. A background tab's timers are slowed,
      and the bar's "DK read N s ago" then goes red.
-3. On `/playoff`, leave the draft id empty and press *Follow live draft*: it follows the
-   draft the bookmark is sending. Your seat comes from DK; check it against the board.
+3. Leave `/playoff` open: within about 5 seconds of the bookmark's first send it follows
+   that draft and sets the format from DK's contest name (*Auto-follow*, since 2026-12-24).
+   It moves to the next draft once this one is complete or DK has sent nothing for 60 s,
+   and reloads itself first when newer inputs were published. To follow by hand, leave the
+   draft id empty and press *Follow live draft*. Your seat comes from DK; check it against the board.
 4. The first load builds the field: about 10 seconds, once per draft. After that,
    each recommendation takes about 2.5 seconds on a Mac (574 players mid-season;
    untested on a phone) against DK's 30-second clock. Picks refresh every 3 seconds
    when your pick is on the clock or at most two away, every 6 seconds otherwise; the
-   bar says `DK read N s ago`, so a stalled feed shows. The draft id is not remembered
-   across a reload: press *Follow live draft* again.
+   bar says `DK read N s ago`, so a stalled feed shows. After a
+   reload, Auto-follow picks the draft up again.
    - **Likely picks show two picks before your turn** (since 2026-12-23), with each
      player's chance to still be there. On your turn that list stays, less anyone taken,
      until the real table replaces it. With *Auto-queue* on, it is also ready for DK's

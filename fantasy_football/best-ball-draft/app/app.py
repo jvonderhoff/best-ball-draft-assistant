@@ -2791,8 +2791,13 @@ def playoff_pushed():
     without the contest id being typed against a 30-second clock."""
     now = time.time()
     rows = [{'draft_id': k, 'age_s': round(now - v['received_at'], 1), 'picks': len(v['picks']),
-             'slots': v['slots']} for k, v in _playoff_pushed.items()]
-    return jsonify({'drafts': sorted(rows, key=lambda r: r['age_s'])})
+             'slots': v['slots'], 'contest': v.get('contest')} for k, v in _playoff_pushed.items()]
+    # When the inputs were published, from the in-memory copy alone: open pages ask
+    # this every few seconds, and playoff.load() may go to Postgres (the Dec 2026
+    # data-transfer outage came from polling it). None just after a restart.
+    from app import playoff
+    inputs_at = (playoff._cache['payload'] or {}).get('uploaded_at')
+    return jsonify({'drafts': sorted(rows, key=lambda r: r['age_s']), 'inputs_at': inputs_at})
 
 
 @app.route('/api/playoff/board/<draft_id>', methods=['POST'])

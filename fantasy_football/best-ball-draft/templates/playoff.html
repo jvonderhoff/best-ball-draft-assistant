@@ -144,6 +144,7 @@
   <div class="row">
     <label>DK draft id <input id="draftId" class="num" placeholder="contest"></label>
     <button id="connectBtn">Follow live draft</button>
+    <label title="Starts following by itself, seconds after you click the BBA bookmark in a DK draft room, one draft after another."><input type="checkbox" id="autoFollow" checked> Auto-follow</label>
     <label title="While you follow a live draft, the BBA bookmark on the DK tab puts the top rows at the front of your DK queue, so autopick takes the tool's pick if you step away. Needs this page and the bookmark both running."><input type="checkbox" id="autoQueue" checked> Auto-queue top pick</label>
     <label title="Off: autopick takes the page's top pick. On: when a row carries the ▲ stack marker, that player goes first in your DK queue and the top picks follow. The marker's gain showed up in simulated contests only."><input type="checkbox" id="queueStack"> Queue ▲ stack first</label>
     <label class="full">Draft group <input id="dgId" class="num" placeholder="for ADP"></label>
@@ -165,8 +166,8 @@
   <div class="row k full" id="bmRow">
     <a id="bmLink" class="bm" href="#" title="Drag me to your bookmarks bar">BBA → DK</a>
     <span>Drag to your bookmarks bar. On your DK draft tab, click it: it reads the draft
-    there and sends it here (DK refuses this server's own requests). Then press
-    <b>Follow live draft</b>; an empty id follows the draft it is sending. Keep the DK
+    there and sends it here (DK refuses this server's own requests). This page starts
+    following within seconds; with Auto-follow off, press <b>Follow live draft</b>. Keep the DK
     tab in its own window, not a background tab: browsers slow a hidden tab's timers.</span>
   </div>
   <div class="bar" id="boardBar"></div>
@@ -372,11 +373,14 @@ function myNextPick() {
 }
 function save() {
   if (S.draftId) return;     // a live board is DK's, never ours to persist
-  try { sessionStorage.setItem('bba_playoff_mock', JSON.stringify({ picks: S.picks, mySeat: S.mySeat, preset: $('preset').value, id: S.mockId })); } catch {}
+  try { sessionStorage.setItem('bba_playoff_mock', JSON.stringify({ picks: S.picks, mySeat: S.mySeat, preset: $('preset').value, id: S.mockId, at: S.data && S.data.uploaded_at })); } catch {}
 }
 function restore() {
   try {
-    const m = JSON.parse(sessionStorage.getItem('bba_playoff_mock') || 'null');
+    let m = JSON.parse(sessionStorage.getItem('bba_playoff_mock') || 'null');
+    // Picks are saved as positions in the export's player list. A newer export can
+    // reorder it, and the old mock would come back holding other players.
+    if (m && m.at && m.at !== S.data.uploaded_at) m = null;
     if (m) { S.picks = m.picks || []; S.mySeat = m.mySeat || 0; S.mockId = m.id || null; if (m.preset && PlayoffRec.PRESETS[m.preset]) $('preset').value = m.preset; }   // a saved mock may name a removed preset (dk-20)
   } catch {}
   $('mySeat').value = String(S.mySeat);
@@ -833,9 +837,16 @@ function teamTag(t, counts) {
   const bye = d.bye >= 0.1 ? ` <span class="bye" title="P(a first-round bye)">bye ${pct(d.bye, 0)}</span>` : '';
   return `${chip}${make}${bye}`;
 }
-/* A player out now is valued at P(back by January), measured; say so. */
+/* His injury status now, and the P(playing by January) he is valued at. The status is
+ * always shown when there is one (2026-12-24): until then a player ruled out this week
+ * looked the same as a healthy one, because both were valued at 87%. */
+const INJ_SHORT = { Questionable: 'Quest', Doubtful: 'Doubt' };
 function availTag(p) {
-  return p.avail > 0 && p.avail < 0.6 ? ` <span class="warn" title="out now: P(playing by January)">out now ${pct(p.avail, 0)}</span>` : '';
+  if (!(p.avail > 0)) return '';
+  const st = p.injury_status;
+  const val = `valued as ${pct(p.avail, 0)} likely to play in January`;
+  if (st) return ` <span class="${st === 'Questionable' ? 'k' : 'warn'}" title="${esc(st)} this week; ${val}">${esc(INJ_SHORT[st] || st)}${p.avail < 0.6 ? ' ' + pct(p.avail, 0) : ''}</span>`;
+  return p.avail < 0.6 ? ` <span class="warn" title="not playing lately; ${val}">out now ${pct(p.avail, 0)}</span>` : '';
 }
 
 /* The user's playoff read (2026-11-19): early in the season a pick is a bet on his
@@ -1373,8 +1384,20 @@ $('connectBtn').onclick = async () => {
     const live = r.ok ? ((await r.json()).drafts || []).filter(x => x.age_s < 60) : [];
     if (!live.length) { alert('No draft is being sent. Click the BBA bookmark on your DK draft tab first, or type the DK draft id.'); return; }
     $('draftId').value = live[0].draft_id;
+    setFormat(live[0].contest);
   }
-  S.draftId = $('draftId').value.trim() || null;
+  follow($('draftId').value.trim());
+};
+/* DK's contest name picks the format: "NFL Best Ball $100K Nickel [10 Entry Max]". */
+function setFormat(contest) {
+  const slug = String(contest || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const k = Object.keys(PlayoffRec.PRESETS).find(x => slug.includes(x));
+  if (k && k !== $('preset').value) { $('preset').value = k; showFormatNote(); S.field = null; }
+}
+function follow(id) {
+  // Avoid and Build around are for one draft: left on, they would steer the next.
+  if (S.draftId && id && S.draftId !== id) { $('avoid').value = ''; $('stack').value = ''; }
+  S.draftId = id || null;
   clearTimeout(S.pollTimer);
   S.pollToken = (S.pollToken || 0) + 1;
   if (!S.draftId) return;
@@ -1385,7 +1408,45 @@ $('connectBtn').onclick = async () => {
   S.picks = []; S.picksMade = -1; S.lastPull = null; S.dkAge = null; S.poolTried = false; S.namesAt = 0; S.namesError = null;
   S.early = null; S.requeue = null;
   pollLoop(S.pollToken);
-};
+}
+/* Auto-follow (2026-12-24): each draft needed a press of Follow live draft, and a
+ * second draft also needed the first one's id cleared, against a 30 s clock. The
+ * bookmark already tells the server which draft it is sending, so ask, and follow it.
+ * A draft being followed is left alone until it is complete or DK has sent nothing
+ * for STALL_S. The same answer says when the inputs were published: a page left open
+ * since the last publish reloads itself first, never during a draft, nor over a mock or a finished
+ * draft's report unless a new draft is starting.
+ * Asks stop after IDLE_MS without the page being looked at, so a forgotten tab does
+ * not keep the server awake; coming back to the tab starts them again. */
+const FOLLOW_MS = 5000, STALL_S = 60, IDLE_MS = 45 * 60000;
+let lastSeen = Date.now();
+function followingLive() {
+  if (!S.draftId || (S.picksMade >= 0 && nextPick() > totalPicks())) return false;
+  return !(S.dkAge != null && S.lastPull && S.dkAge + (Date.now() - S.lastPull) / 1000 > STALL_S);
+}
+async function autoFollow() {
+  if (!S.ctx || !$('autoFollow').checked || followingLive() || Date.now() - lastSeen > IDLE_MS) return;
+  const r = await fetch('/api/playoff/pushed');
+  if (!r.ok) return;
+  const d = await r.json();
+  if (followingLive()) return;                      // Follow was pressed meanwhile
+  const live = (d.drafts || []).find(x => x.age_s < 30 && x.picks < x.slots && x.draft_id !== S.draftId);
+  const open = S.picks.length > 0;                  // a mock, or a finished draft's report
+  if (d.inputs_at && S.data.uploaded_at && d.inputs_at > S.data.uploaded_at + 1 && (live || !open)
+      && sessionStorage.getItem('bba_playoff_reload') !== String(d.inputs_at)) {
+    sessionStorage.setItem('bba_playoff_reload', String(d.inputs_at));   // once per publish: never a loop
+    location.reload();
+    return;
+  }
+  if (live) { $('draftId').value = live.draft_id; setFormat(live.contest); follow(live.draft_id); }
+}
+(function followLoop() {
+  if (!document.hidden) lastSeen = Date.now();
+  autoFollow().catch(() => {}).then(() => setTimeout(followLoop, S.ctx ? FOLLOW_MS : 500));
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastSeen = Date.now(); autoFollow().catch(() => {}); } });
+$('autoFollow').checked = localStorage.getItem('bba_playoff_autofollow') !== 'false';
+$('autoFollow').onchange = () => localStorage.setItem('bba_playoff_autofollow', String($('autoFollow').checked));
 // The bookmark carries this server's origin, so it sends to whichever copy of
 // the app built it (production, or the Mac).
 fetch('/static/dk-playoff-bookmarklet.js').then(r => r.text()).then(src => {
