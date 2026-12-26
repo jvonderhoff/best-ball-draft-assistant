@@ -6,6 +6,7 @@
     <title>Draft History — Best Ball Assistant</title>
     <link rel="stylesheet" href="{{ asset('style.css') }}">
     <script src="{{ asset('theme.js') }}"></script>
+    <script src="{{ asset('login.js') }}"></script>
     <link rel="stylesheet" href="{{ asset('theme.css') }}">
     <style>
         .history-container { max-width: 1100px; margin: 0 auto; }
@@ -371,15 +372,23 @@
             }
         }
 
+        // Names go into the page as HTML below. Escaped once here, as they arrive.
+        function clean(x) {
+            if (typeof x === 'string') return x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            if (Array.isArray(x)) return x.map(clean);
+            if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, clean(v)]));
+            return x;
+        }
+
         async function load() {
             const [draftsResp, expResp, rankResp] = await Promise.all([
                 fetch('/api/drafts'),
                 fetch('/api/drafts/exposure'),
                 fetch('/api/rankings'),
             ]);
-            _bd.drafts = await draftsResp.json();
-            _bd.exposure = await expResp.json();
-            _bd.rankings = await rankResp.json();
+            _bd.drafts = clean(await draftsResp.json());
+            _bd.exposure = clean(await expResp.json());
+            _bd.rankings = clean(await rankResp.json());
 
             const total = _bd.exposure.total_drafts || 0;
             document.getElementById('totalDrafts').textContent = `${total} draft${total === 1 ? '' : 's'} saved`;
@@ -844,7 +853,7 @@
                     return;
                 }
                 const r = data.results || [];
-                renderSyncResults(r);
+                renderSyncResults(clean(r));
                 const tally = r.reduce((m, x) => (m[x.status] = (m[x.status] || 0) + 1, m), {});
                 const parts = Object.entries(tally).map(([k, v]) => `${v} ${k}`);
                 const changed = (tally.imported || 0) + (tally.updated || 0);

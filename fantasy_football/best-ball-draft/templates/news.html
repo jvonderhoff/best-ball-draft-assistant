@@ -185,7 +185,7 @@ function render() {
     return `<div class="item ${p ? 'has-player' : ''}">
       <div class="item-top"><span class="feed">${esc(it.feed)}</span>${who}${badges}${tags}</div>
       <div class="when">${esc(it.published || '')}</div>
-      <div class="headline">${it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title)}</div>
+      <div class="headline">${/^https?:\/\//i.test(it.link || '') ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title)}</div>
       ${it.body ? `<div class="body">${esc(it.body)}</div>` : ''}
     </div>`;
   }).join('');

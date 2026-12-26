@@ -74,7 +74,7 @@ app/
   season.py news.py   /season and /news
   dk_import.py        pull finished drafts from DK
   data/names.py       name matching; byte-identical twin of ../projections' copy
-static/               recommender.js, recommender-v2.js, dk-auth.js, theme.js
+static/               recommender.js, recommender-v2.js, login.js, theme.js
 templates/            one template per page above
 tools/                preflight, harness, calibration, auto-queue, standings — see below
 docs/                 STATUS, V2_DESIGN, PROJECTIONS_SPLIT, guide.html

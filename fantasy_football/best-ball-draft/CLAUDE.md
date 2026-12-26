@@ -259,6 +259,15 @@ safety nets were dead, measured: `docs/DECISIONS.md`.
 it to populate a cold database. It looks like a build artifact. It isn't. Don't gitignore
 it.
 
+## Signing in
+
+**Every change needs a sign-in, and a new write route is locked by default** (`app/auth.py`,
+since 2026-12-26). Each browser enters `BBA_API_KEY` once at `/login`; tools send it as
+`X-Api-Key`. The exceptions are two lists in that file: the live playoff draft endpoints,
+and the uploads that check the key themselves. After touching either, run
+`.venv/bin/python tools/check-auth.py`; after a deploy, the same with `--target <host>`.
+Reading is still open.
+
 ## Data pipeline
 
 | Source | Where | Refresh |
@@ -310,12 +319,6 @@ weight suggests, because everything downstream reading `adp` is then reading the
 opinion. Anything asking "will he last?" or "did the room let him slide?" must read
 `realAdp` — V1 got this wrong in the value-steal term until 2026-08-16 and charged one
 opinion twice (rank 164 → 120 doubled a player's score, 8.3 → 16.7).
-
-**`/api/dk-draft-state/<id>` returns HTTP 200 with zero picks when its cache is cold.**
-It is fed by the BBA Live bookmarklet and expires; the payload then carries
-`needs_bookmarklet` and an `error` string. Check `picks.length` before trusting it —
-scoring an empty board silently produces a confident, completely wrong answer rather
-than an error.
 
 **DK blocks Render's datacenter IPs for props only.** The player pool fetches fine from
 prod (verified). Props must be pushed from a residential connection.

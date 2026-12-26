@@ -110,6 +110,7 @@ def main():
     print(f'test player: {name}  playerId={player_id}  draftableId={draftable_id}\n')
 
     client = app.test_client()
+    client.environ_base['HTTP_X_API_KEY'] = os.environ.get('BBA_API_KEY', '')   # app/auth.py
 
     # 1 — the write must land, and the read-back must show it
     print('1. add')
