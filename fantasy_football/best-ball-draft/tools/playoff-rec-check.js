@@ -63,6 +63,15 @@ console.log(`field built in ${Date.now() - t0} ms (${field.boards} boards, ${fie
     `none held, 92% with 1, 92% with 2, 80% with 4, 80% with 6, top is a teammate too: ${JSON.stringify(got)}`);
 }
 
+// ── 0b. the no-reach marker (Rec.noReach) never moves the order ──────────────
+{
+  const res = [{ idx: 0 }, { idx: 1 }, { idx: 2 }];
+  const at = (adp, pick) => { const x = Rec.noReach(res, adp, pick); return x ? x.idx : null; };
+  const got = [at([37, 23, 20], 21), at([27, 23, 20], 21), at([37, 28, 27], 21), at([37, 38, 39], 21), at([37, 0, 27], 21)];
+  check('no-reach marker', JSON.stringify(got) === '[1,null,2,null,2]' && res.map(r => r.idx).join('') === '012',
+    `top 16 early, top 6 early, first two reaches, all reaches, no ADP: ${JSON.stringify(got)}`);
+}
+
 // ── 1. computed vs sampled ──────────────────────────────────────────────────
 {
   const rng = Sim.mulberry32(77);

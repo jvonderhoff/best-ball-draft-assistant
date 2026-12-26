@@ -438,7 +438,7 @@ Draft week, step by step: `docs/PLAYOFF_RUNBOOK.md`.
 - **Inputs are pushed** from `../projections` (`cli.py playoff-publish`). Read `source`
   and `age_hours` on `/api/playoff/data` before trusting a number.
 - **Its constants come from the push** (`params`), measured in `../projections`. Do not
-  add a number to `static/playoff-sim.js`.
+  add a number to `static/playoff-sim.js`. One exception, to be moved: `OUT_RATIO`.
 - **DK's playoff drafts open in November.** Until week 18 is played the bracket file is a
   simulation of the rest of the season (`mode: season_sim`, `../projections/pipeline/season_sim.py`):
   each world has its own seeds, byes and rating drift, all 32 teams' players are in, and

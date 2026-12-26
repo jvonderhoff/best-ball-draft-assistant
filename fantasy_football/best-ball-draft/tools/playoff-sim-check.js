@@ -228,6 +228,36 @@ if (ctx.seasonSim) {
   }
 }
 
+// ── availability of a player ruled out this week (Sim.availOf) ───────────────
+{
+  const p = (o = {}) => ({ avail: 0.873, active: true, injury_status: 'Out', gsis_id: 'x', ...o });
+  const got = [Sim.availOf(p(), {}, true), Sim.availOf(p({ injury_status: 'Doubtful' }), {}, true),
+    Sim.availOf(p({ injury_status: 'Questionable' }), {}, true), Sim.availOf(p({ active: false, avail: 0.494 }), {}, true),
+    Sim.availOf(p({ avail: 0 }), {}, true), Sim.availOf(p(), {}, false), Sim.availOf(p(), { out_ratio: 1 }, true),
+    Sim.availOf(p({ gsis_id: '00-0039165' }), {}, true)].map(x => +x.toFixed(3));
+  check('ruled out this week', JSON.stringify(got) === '[0.724,0.724,0.873,0.494,0,0.873,0.873,0.873]',
+    `Out, Doubtful, Questionable, already inactive, season over, seeds final, export says 1, expected back: ${JSON.stringify(got)}`);
+}
+
+// ── the fast lineup scorer against the plain one ─────────────────────────────
+{
+  const { adp } = Sim.syntheticAdp(ctx, worlds);
+  const rng = Sim.mulberry32(11), W = Math.min(N, 500);
+  let worst = 0, n = 0;
+  for (let b = 0; b < 5; b++) {
+    for (const full of Sim.botDraft(ctx, adp, { seats: 6, rounds: ROUNDS_DRAFTED }, rng)) {
+      for (const r of [full, full.slice(0, 5), full.slice(0, 1), []]) {     // short rosters leave slots empty
+        const got = Sim.rosterScores(ctx, r, worlds, LINEUP);
+        for (let w = 0; w < W; w++) for (let k = 0; k < worlds.R; k++) {
+          worst = Math.max(worst, Math.abs(got[w * worlds.R + k] - Math.fround(Sim.bestLineup(ctx, r, worlds, w, k, LINEUP))));
+          n++;
+        }
+      }
+    }
+  }
+  check('fast lineup = plain lineup', worst < 1e-4, `max difference ${worst.toExponential(1)} over ${n} lineups`);
+}
+
 // ── field ────────────────────────────────────────────────────────────────────
 {
   t0 = Date.now();

@@ -647,7 +647,19 @@
     return best === top ? null : { r: best, held: held(best) };
   }
 
-  const api = { stackLean, STACK_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
+  /* The best row that is not a reach: at most REACH_MAX picks ahead of his ADP. Null when
+   * that is the top row anyway, or when every row is a reach (the user, 2026-12-26, after
+   * draft 199228933: "it kept suggesting reaches"). A MARKER only: nothing re-ranks,
+   * because drafting this way was no better. PLAYOFF_LAB row 49: on 44 new rooms P(final)
+   * 3.23% against 3.28% for the top row, round 1 45.9% against 49.0%. REACH_MAX is one
+   * round of a 6-seat room, a judgement. results: recommend()'s rows, best first. */
+  const REACH_MAX = 6;
+  function noReach(results, adp, pick) {
+    const r = results.find(x => adp[x.idx] > 0 && adp[x.idx] - pick <= REACH_MAX);
+    return r && r !== results[0] ? r : null;
+  }
+
+  const api = { noReach, REACH_MAX, stackLean, STACK_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);

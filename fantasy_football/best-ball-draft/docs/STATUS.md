@@ -25,6 +25,21 @@ The user asked for a security pass. The rule and how to check it: `CLAUDE.md`, "
 
 ---
 
+## 2026-12-26: playoff — a faster table, players ruled out valued lower, a "no reach" marker
+
+After draft 199228933 ("it kept suggesting reaches"), on the user's yes:
+
+- `rosterScores` has a fast path for DK's lineup (identical numbers, checked by
+  `tools/playoff-sim-check.js`): the 24 simulated drafts at pick 21 took 27 s before and
+  4 s after in a 4-core cloud browser.
+- A player listed Out or Doubtful before the seeds are final is worth 77/92.9 of a healthy
+  one (`availOf`, `static/playoff-sim.js`; PLAYOFF_LAB row 45). `EXPECTED_BACK` exempts
+  Charbonnet and Deebo Samuel, whom the user expects back: revisit with the news, and
+  clear it before next season. **Open:** the ratio belongs in projections' export
+  (`params.out_ratio` wins if it is there).
+- ● no reach marks the best row at most 6 picks ahead of ADP. Display only, never queued:
+  drafting that way was no better (PLAYOFF_LAB row 49).
+
 ## 2026-12-26: playoff — the ▲ stack marker at half strength
 
 `STACK_LEAN` 0.10 -> 0.05 (`static/recommender-playoff.js`), on the user's yes. ▲ shows

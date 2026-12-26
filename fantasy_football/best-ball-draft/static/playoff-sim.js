@@ -24,6 +24,28 @@
   // else. This module has no term that could pay him; keep it that way (CLAUDE.md
   // bug class 2, the most repeated bug in this project).
   const SEASON_OVER = new Set(['IR', 'PUP', 'Sus', 'NA']);
+  /* Before the seeds are final, a player ruled out this week plays in January less often
+   * than a healthy one, and the export values both at the same rate (`active`: he played
+   * in one of his team's last two games). Until 2026-12-26 that put Charbonnet, out with a
+   * concussion, on top of the table 16 picks ahead of his ADP. Measured (PLAYOFF_LAB row
+   * 45, 2009-25, 3 weeks left): Out/Doubtful 77% played their team's first playoff game,
+   * healthy 92.9%. Applied as the RATIO, so healthy players keep the export's rate.
+   * Its proper home is projections AVAIL_AHEAD (this file takes its constants from the
+   * push): an export that carries params.out_ratio wins, and 1 there turns this off. */
+  const OUT_RATIO = 0.77 / 0.929;
+  const RULED_OUT = new Set(['Out', 'Doubtful']);
+  // Ruled out this week, but the user expects them back for the playoffs (2026-12-26), so
+  // they keep a healthy player's rate. 2026-27 only: clear it before the next postseason.
+  const EXPECTED_BACK = new Set([
+    '00-0039165',   // Zach Charbonnet, SEA
+    '00-0035719',   // Deebo Samuel Sr., SF
+  ]);
+  function availOf(p, params, seasonSim) {
+    // Not `active` is already the export's lower rate; do not discount him twice.
+    if (!seasonSim || !p.avail || !p.active || !RULED_OUT.has(p.injury_status)) return p.avail;
+    if (EXPECTED_BACK.has(p.gsis_id)) return p.avail;
+    return p.avail * (params.out_ratio ?? OUT_RATIO);
+  }
 
   // ── rng ──────────────────────────────────────────────────────────────────
   function mulberry32(seed) {
@@ -83,7 +105,8 @@
       throw new Error(`bracket is ${bracket.season}, players are ${playersFile.meta.season}`);
     }
     const params = playersFile.params;
-    const players = playersFile.players.map((p, i) => ({ ...p, idx: i }));
+    const seasonSim = !!(bracket.seasons && bracket.seasons.length);
+    const players = playersFile.players.map((p, i) => ({ ...p, idx: i, avail: availOf(p, params, seasonSim) }));
     const byTeam = {};
     for (const p of players) (byTeam[p.team] = byTeam[p.team] || []).push(p);
     const teamChol = {};
@@ -206,8 +229,9 @@
   /* Can he score in `round` at all? Mid-season (ctx.seasonSim) a status is
    * about this week, not January: an IR player may be back, a healthy one may
    * not be. There `avail` is a probability (measured: projections
-   * tools/measure_playoff_avail.py) drawn once per world in simulateWorlds,
-   * and statuses are not read again here. */
+   * tools/measure_playoff_avail.py; a player ruled out this week gets less,
+   * availOf above) drawn once per world in simulateWorlds, and statuses are not
+   * read again here. */
   function available(p, round, ctx) {
     if (!p.avail) return false;
     if (ctx && ctx.seasonSim) return true;
@@ -291,8 +315,40 @@
     }
     return total;
   }
+  /* bestLineup for DK's playoff lineup (QB, RB, 2 WR, TE, FLEX) over every world and
+   * round, without building or sorting arrays: ~13x faster, and this is nearly all of
+   * recommend()'s time, so the page's table settles that much sooner on a 30 s clock
+   * (2026-12-26). -Infinity marks an empty slot: a score can be negative, and then the
+   * slot still counts it, as bestLineup does. tools/playoff-sim-check.js compares the two. */
+  function rosterScoresDK(ctx, roster, worlds) {
+    const { P, scores } = worlds, N = worlds.n * worlds.R, out = new Float32Array(N);
+    const by = { QB: [], RB: [], WR: [], TE: [] };
+    for (const i of roster) by[ctx.players[i].pos].push(i);
+    const { QB, RB, WR, TE } = by, none = -Infinity;
+    const val = x => (x === none ? 0 : x);
+    for (let k = 0, off = 0; k < N; k++, off += P) {
+      let q = none, r1 = none, r2 = none, w1 = none, w2 = none, w3 = none, t1 = none, t2 = none;
+      for (let j = 0; j < QB.length; j++) { const x = scores[off + QB[j]]; if (x > q) q = x; }
+      for (let j = 0; j < RB.length; j++) {
+        const x = scores[off + RB[j]];
+        if (x > r1) { r2 = r1; r1 = x; } else if (x > r2) r2 = x;
+      }
+      for (let j = 0; j < WR.length; j++) {
+        const x = scores[off + WR[j]];
+        if (x > w1) { w3 = w2; w2 = w1; w1 = x; } else if (x > w2) { w3 = w2; w2 = x; } else if (x > w3) w3 = x;
+      }
+      for (let j = 0; j < TE.length; j++) {
+        const x = scores[off + TE[j]];
+        if (x > t1) { t2 = t1; t1 = x; } else if (x > t2) t2 = x;
+      }
+      out[k] = val(q) + val(r1) + val(w1) + val(w2) + val(t1) + val(Math.max(r2, w3, t2));
+    }
+    return out;
+  }
+  const isDK = l => l.QB === 1 && l.RB === 1 && l.WR === 2 && l.TE === 1 && l.FLEX === 1;
   /* A roster's best-lineup score in every world and round: Float32Array [w*R + r]. */
   function rosterScores(ctx, roster, worlds, lineup) {
+    if (isDK(lineup)) return rosterScoresDK(ctx, roster, worlds);
     const out = new Float32Array(worlds.n * worlds.R);
     for (let w = 0; w < worlds.n; w++) {
       for (let r = 0; r < worlds.R; r++) out[w * worlds.R + r] = bestLineup(ctx, roster, worlds, w, r, lineup);
@@ -515,7 +571,7 @@
   const api = {
     ROUNDS, build, simulateBracket, simulateWorlds, bestLineup, rosterScores,
     syntheticAdp, adpFromPool, botDraft, noiseAt, STACK_PICKS, STACK_MAX, stackBonus, roomStyles, survivorPools, contestPath, mulberry32, gauss, normCdf,
-    weekMean, weekSd, gameImplied, available,
+    weekMean, weekSd, gameImplied, available, availOf, bestLineup,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffSim = api;
