@@ -232,11 +232,11 @@ if (ctx.seasonSim) {
 {
   const p = (o = {}) => ({ avail: 0.873, active: true, injury_status: 'Out', gsis_id: 'x', ...o });
   const got = [Sim.availOf(p(), {}, true), Sim.availOf(p({ injury_status: 'Doubtful' }), {}, true),
-    Sim.availOf(p({ injury_status: 'Questionable' }), {}, true), Sim.availOf(p({ active: false, avail: 0.494 }), {}, true),
+    Sim.availOf(p({ injury_status: 'Questionable' }), {}, true), Sim.availOf(p({ active: false }), {}, true),
     Sim.availOf(p({ avail: 0 }), {}, true), Sim.availOf(p(), {}, false), Sim.availOf(p(), { out_ratio: 1 }, true),
     Sim.availOf(p({ gsis_id: '00-0039165' }), {}, true)].map(x => +x.toFixed(3));
-  check('ruled out this week', JSON.stringify(got) === '[0.724,0.724,0.873,0.494,0,0.873,0.873,0.873]',
-    `Out, Doubtful, Questionable, already inactive, season over, seeds final, export says 1, expected back: ${JSON.stringify(got)}`);
+  check('ruled out this week', JSON.stringify(got) === '[0.724,0.724,0.873,0.724,0,0.873,0.873,0.873]',
+    `Out, Doubtful, Questionable, Out for weeks, season over, seeds final, export says 1, expected back: ${JSON.stringify(got)}`);
 }
 
 // ── the fast lineup scorer against the plain one ─────────────────────────────

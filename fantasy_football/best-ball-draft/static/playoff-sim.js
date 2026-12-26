@@ -25,8 +25,8 @@
   // bug class 2, the most repeated bug in this project).
   const SEASON_OVER = new Set(['IR', 'PUP', 'Sus', 'NA']);
   /* Before the seeds are final, a player ruled out this week plays in January less often
-   * than a healthy one, and the export values both at the same rate (`active`: he played
-   * in one of his team's last two games). Until 2026-12-26 that put Charbonnet, out with a
+   * than a healthy one, and the export values both at the same rate, however long he has
+   * been out (projections season_avail: an injury status counts as `active`). Until 2026-12-26 that put Charbonnet, out with a
    * concussion, on top of the table 16 picks ahead of his ADP. Measured (PLAYOFF_LAB row
    * 45, 2009-25, 3 weeks left): Out/Doubtful 77% played their team's first playoff game,
    * healthy 92.9%. Applied as the RATIO, so healthy players keep the export's rate.
@@ -34,15 +34,16 @@
    * push): an export that carries params.out_ratio wins, and 1 there turns this off. */
   const OUT_RATIO = 0.77 / 0.929;
   const RULED_OUT = new Set(['Out', 'Doubtful']);
-  // Ruled out this week, but the user expects them back for the playoffs (2026-12-26), so
-  // they keep a healthy player's rate. 2026-27 only: clear it before the next postseason.
+  // Ruled out this week, but the user expects them back for the playoffs (2026-12-26; for
+  // Maye they approved publishing him at the full 87%), so they keep a healthy player's rate. 2026-27 only: clear it before the next postseason.
   const EXPECTED_BACK = new Set([
     '00-0039165',   // Zach Charbonnet, SEA
     '00-0035719',   // Deebo Samuel Sr., SF
+    '00-0039851',   // Drake Maye, NE
   ]);
   function availOf(p, params, seasonSim) {
-    // Not `active` is already the export's lower rate; do not discount him twice.
-    if (!seasonSim || !p.avail || !p.active || !RULED_OUT.has(p.injury_status)) return p.avail;
+    // Whoever has a status is at the export's full rate, so this never counts an injury twice.
+    if (!seasonSim || !p.avail || !RULED_OUT.has(p.injury_status)) return p.avail;
     if (EXPECTED_BACK.has(p.gsis_id)) return p.avail;
     return p.avail * (params.out_ratio ?? OUT_RATIO);
   }
