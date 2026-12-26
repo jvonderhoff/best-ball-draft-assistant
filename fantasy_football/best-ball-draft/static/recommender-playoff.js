@@ -627,12 +627,14 @@
 
   /* The stacking lean (PLAYOFF_LAB row 40; the user, 2026-12-24: "add it as a marker").
    * The row with the best value x (1 + STACK_LEAN x teammates already mine), or null when
-   * that is the top row anyway. A MARKER only: nothing here re-ranks. In simulated
-   * contests on DK's 2026-12-23 ADP, taking it every pick raised winnings about 20% (two
-   * batches of 180 drafts, assumed prize tables) at no cost in P(final); 0.15-0.25 did no
-   * better this year. Real postseasons cannot confirm it (one champion a season).
+   * that is the top row anyway. A MARKER only: nothing here re-ranks. 0.05 since
+   * 2026-12-26 (row 48), was 0.10: the "no cost in P(final)" claim behind 0.10 came from
+   * 3-4 completions a pick, an unsettled table. At 16, on DK's 2026-12-23 ADP, taking it
+   * every pick against the top row (300 drafts, assumed prize tables, 733-team final):
+   * 0.05 winnings +12% (2.2 se), P(final) flat, round 1 -1.2 points; 0.10 +15%,
+   * P(final) 2.52% -> 2.31%, round 1 -3.6. Real postseasons cannot settle it.
    * results: recommend()'s rows, best first. mine: {team: players I hold}. */
-  const STACK_LEAN = 0.1;
+  const STACK_LEAN = 0.05;
   function stackLean(results, key, players, mine) {
     const top = results[0];
     if (!top || !(top[key] > 0)) return null;

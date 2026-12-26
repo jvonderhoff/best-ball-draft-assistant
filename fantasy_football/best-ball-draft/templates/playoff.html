@@ -910,7 +910,7 @@ function renderRecs(out, f, ms, sv) {
   const nDead = out.results.length - live.length;
   const shown = live.slice(0, 12);
   // ▲ stack (the user, 2026-12-24): the row a small lean toward teams I hold would take
-  // (PlayoffRec.stackLean, PLAYOFF_LAB row 40). Display only: the order and ≈ are
+  // (PlayoffRec.stackLean, PLAYOFF_LAB rows 40, 48). Display only: the order and ≈ are
   // untouched, and the auto-queue too unless "Queue ▲ stack first" is on. Always visible: added below the 12 when he ranks
   // lower, and shown in the simple view even when it lists only the top pick.
   const lean = PlayoffRec.stackLean(live, out.key, P, myTeams);

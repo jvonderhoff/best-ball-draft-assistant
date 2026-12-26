@@ -11,6 +11,14 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-12-26: playoff — the ▲ stack marker at half strength
+
+`STACK_LEAN` 0.10 -> 0.05 (`static/recommender-playoff.js`), on the user's yes. ▲ shows
+less often; the page's order is unchanged. "Queue ▲ stack first" follows the marker. The
+evidence, and why the first test read 0.10 as free: PLAYOFF_LAB row 48.
+
+---
+
 ## 2026-12-23: playoff — likely picks before my turn; auto-queue can take the ▲ stack row
 
 The user's picks from a list of ideas for easier drafting (`templates/playoff.html`,
