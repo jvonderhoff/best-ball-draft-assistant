@@ -1,4 +1,5 @@
 <title>Fantasy Football Map</title>
+<meta name="claude:search" content="A clickable map of a fantasy football setup: four projects (projections, best ball, Sleeper redraft and dynasty, DraftKings daily), what data flows between them, the weekly routine, every scheduled job, upcoming changes, and the health checks. Click a box in the diagram to open that part. Also: architecture diagram, system overview, runbook.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -196,7 +197,7 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
 <div class="wrap">
   <div class="strip">
     <span><b>fantasy_football/docs/architecture.html</b></span>
-    <span>checked against the code on 29 Sep 2026 · DFS jobs 6 Oct · Fantasy HQ 28 Oct</span>
+    <span>checked against the code on 29 Sep 2026 · DFS jobs 6 Oct · Fantasy HQ 28 Oct · schedule, sign-in and season-end plan 26 Dec</span>
   </div>
 
   <!-- ─────────────────────────────── THE MAP ─────────────────────────────── -->
@@ -331,7 +332,7 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
 
     <p class="sec-title">New here, or just want the short version?</p>
     <nav class="index" aria-label="Start here">
-      <a class="card plain" href="#start"><span class="nm">Start here →</span><span class="ds">Your week, what Claude will and won't do, the rules it follows, and where each thing is written down. One page, plain language.</span></a>
+      <a class="card plain" href="#start"><span class="nm">Start here →</span><span class="ds">Your week, what changes next, what Claude will and won't do, the rules it follows, and where each thing is written down. One page, plain language.</span></a>
     </nav>
 
     <p class="sec-title">Open a part</p>
@@ -368,21 +369,36 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
         <thead><tr><th>Day</th><th>Claude does by itself</th><th>You do</th></tr></thead>
         <tbody>
           <tr><td>Tuesday</td><td>Waivers report at 14:00: who to claim in each league, and how much to bid</td><td>Make your claims <span class="pill warn">before Wed 02:11</span></td></tr>
-          <tr><td>Wed – Sat</td><td>Start/sit check at 09:00, and a notification only if a lineup should change</td><td>Nothing, unless notified</td></tr>
-          <tr><td>Thursday</td><td>Showdown lineups rebuilt at 18:25</td><td>Upload the DFS lineups you want</td></tr>
-          <tr><td>Sunday</td><td>Start/sit report at 10:50 · showdown rebuild at 18:25</td><td>Set your Sleeper lineups <span class="pill warn">before noon</span> · upload DFS lineups</td></tr>
-          <tr><td>Monday</td><td>DFS results graded · drift report at 10:30 (are the docs still right?) · showdown rebuild at 18:25</td><td>Read the DFS scorecard if you want</td></tr>
+          <tr><td>Thu &amp; Sat</td><td>Start/sit check at 09:00, and a notification only if a lineup should change</td><td>Nothing, unless notified</td></tr>
+          <tr><td>Thursday</td><td>Showdown: lineups to enter at 09:50 · one answer after the inactives, about 18:00 · a reminder about 18:45, only if a change is not marked done</td><td>Enter the showdown lineups in the morning</td></tr>
+          <tr><td>Sunday</td><td>Start/sit report at 10:50 · showdown lineups at 09:50, one answer about 18:00, reminder if needed</td><td>Set your Sleeper lineups <span class="pill warn">before noon</span> · upload DFS lineups</td></tr>
+          <tr><td>Monday</td><td>DFS results graded · drift report at 10:30 (are the docs still right?) · showdown lineups at 09:50, one answer about 18:00, reminder if needed</td><td>Read the DFS scorecard if you want</td></tr>
         </tbody>
       </table></div>
-      <p>Everything shows up in <a href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq">Fantasy HQ</a> on your phone. Exact times and every job are on <a href="#schedule">What runs by itself</a>. Tasks only run while the Claude app is open on the Mac mini.</p>
+      <p>Everything shows up in <a href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq">Fantasy HQ</a> on your phone. Exact times and every job are on <a href="#schedule">What runs by itself</a>. Tasks only run while the Claude app is open on the Mac mini. The Sleeper rows stop after week 17: see the next table.</p>
+    </div>
+
+    <div class="blk" style="margin-top:34px">
+      <h2>What changes next</h2>
+      <div class="tbl frame"><table>
+        <thead><tr><th>When</th><th>What</th><th>State on 26 Dec 2026</th></tr></thead>
+        <tbody>
+          <tr><td>26 Dec</td><td><b>Playoff best ball page:</b> a sign-in for the rest of the app, players listed Out valued lower, a table that settles faster, and a mark on the best pick that is not a reach. <a href="#best-ball">Details</a></td><td><span class="pill ok">live</span></td></tr>
+          <tr><td>Thu 31 Dec, 17:00</td><td>One extra pre-kickoff pull, so week 17's Thursday and Saturday games are saved before they start and can be graded</td><td><span class="pill ok">scheduled</span> once</td></tr>
+          <tr><td>Tue 5 Jan, 20:00</td><td><b>The Sleeper season ends with NFL week 17.</b> One job pauses five others: start/sit refresh, Sunday start/sit, pre-kickoff pull, outcome check, Tuesday waivers. Paused, not deleted</td><td><span class="pill ok">scheduled</span> once</td></tr>
+          <tr><td>After 5 Jan</td><td><b>Still on:</b> showdowns, playoff best ball, the labs, weekly stats, the news archive and the drift report. Dynasty trades carry on whenever you ask; they were never on a schedule</td><td><span class="pill mute">no change</span></td></tr>
+          <tr><td>Mon 1 Mar 2027</td><td><b>The 2027 regular-season best ball tool</b> goes live, <a href="#best-ball">described here</a></td><td><span class="pill warn">built, not live</span> needs your yes that day</td></tr>
+          <tr><td>Summer 2027</td><td><b>LateRound:</b> the plan is not to pay for it for summer drafts. The regular season is decided next year. Three Sleeper reports must be moved off it first: <a href="#redraft">needs, gaps and trades</a></td><td><span class="pill mute">planned</span></td></tr>
+        </tbody>
+      </table></div>
     </div>
 
     <div class="blk" style="margin-top:34px">
       <h2>What Claude will and won't do</h2>
       <ul>
         <li><b>Will:</b> read your leagues, recommend lineups, waivers and trades, and build DFS lineups.</li>
-        <li><b>Will, only when you ask:</b> swap a starter who is officially Out before kickoff (<code>/inactives</code>). A check then proves every lineup is still full.</li>
-        <li><b>Won't:</b> add, drop, claim, trade, send a Sleeper message, enter a DFS contest, type a password, or push to the public repo. (It commits as it goes, and backs up the private projections and sleeper repos to GitHub.)</li>
+        <li><b>Will, only when you ask:</b> check the official inactives before kickoff and tell you who is Out and who could replace them (<code>/inactives</code>). You make the swap.</li>
+        <li><b>Won't:</b> change a Sleeper lineup, add, drop, claim, trade, send a Sleeper message, enter a DFS contest, type a password, or push to the public repo. (It commits as it goes, and pushes the private projections and sleeper repos to GitHub. The private dfs repo is pushed only when you ask, last on 26 Dec.)</li>
       </ul>
     </div>
 
@@ -391,15 +407,15 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
       <div class="tbl frame"><table>
         <thead><tr><th>Decision</th><th>Rule</th></tr></thead>
         <tbody>
-          <tr><td>Start/sit</td><td>DraftKings player props first. LateRound's weekly rank only breaks near-ties. Never rest-of-season ranks.</td></tr>
-          <tr><td>Pickups and drops</td><td>Rest-of-season value. Fill this week's holes first, no IR adds, add before kickoff.</td></tr>
-          <tr><td>Injuries</td><td>A player who is Questionable but active stays in. Only a confirmed Out is swapped.</td></tr>
+          <tr><td>Start/sit</td><td>DraftKings player props first, and only if they are under 6 hours old; otherwise Sleeper's projection for the week. LateRound's weekly rank only breaks near-ties. Never rest-of-season ranks.</td></tr>
+          <tr><td>Pickups and drops</td><td>Rest-of-season value. Fill this week's holes first, no IR adds, add before kickoff. Props over 6 hours old are ignored here too.</td></tr>
+          <tr><td>Injuries</td><td>A player who is Questionable but active stays in. Only a confirmed Out needs a swap, and you make it.</td></tr>
           <tr><td>Trades</td><td>Judge the whole roster, not one week. Keep 4 healthy RBs. In dynasty, offer older players only to contenders.</td></tr>
-          <tr><td>DFS</td><td>Showdowns only. Five $1 game-script lineups, at most 2 per player. You upload.</td></tr>
-          <tr><td>LateRound</td><td>Kept for 2026. We grade our own projections against it each week, aiming to drop it in 2027.</td></tr>
+          <tr><td>DFS</td><td>Showdowns only. Five $1 game-script lineups plus the first again in one dearer single entry (ten at $1 where there is none); they repeat the stars on purpose; ordinary builds hold each player to 2. You upload.</td></tr>
+          <tr><td>LateRound</td><td>Kept for 2026, and our own projections are graded against it each week. Not planned for summer 2027; the regular season is decided next year.</td></tr>
         </tbody>
       </table></div>
-      <p>These live in Claude's memory, with the reason behind each one. To change one, tell Claude; it updates the memory and this table.</p>
+      <p>Each one is written down with its reason, in Claude's memory or in the project's own docs. To change one, tell Claude; it updates the rule where it is written, and this table.</p>
     </div>
 
     <div class="blk" style="margin-top:34px">
@@ -407,7 +423,7 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
       <div class="tbl frame"><table>
         <thead><tr><th>Kind of thing</th><th>Where</th><th>Why there</th></tr></thead>
         <tbody>
-          <tr><td>Your preferences and rules</td><td>Claude's memory</td><td>Loaded at the start of every session</td></tr>
+          <tr><td>Your preferences and rules</td><td>Claude's memory and <code>docs/PRODUCT.md</code>, one for all projects and one in each</td><td>Memory is loaded at the start of every session</td></tr>
           <tr><td>How to do a job (start/sit, waivers, inactives, DFS)</td><td><code>.claude/commands/</code></td><td>One copy, versioned in git; the scheduled tasks call it</td></tr>
           <tr><td>When things run</td><td>Scheduled tasks in the Claude app</td><td>Short wrappers: a time, plus which command to run</td></tr>
           <tr><td>Facts true across the projects</td><td><code>CLAUDE.md</code></td><td>Read first in every session here</td></tr>
@@ -440,7 +456,7 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
         <div><dt>Runs</dt><dd>Locally only. Analysis page at <code>localhost:8100</code></dd></div>
         <div><dt>Stores</dt><dd><code>data/store.db</code> (ids, snapshots) · <code>data/analysis.db</code></dd></div>
         <div><dt>Keyed on</dt><dd><code>dk_player_id</code>, crosswalked to every other id</dd></div>
-        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="projections">348</span> tests</dd></div>
+        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="projections">359</span> tests</dd></div>
       </dl>
     </header>
 
@@ -514,15 +530,15 @@ td.num,th.num{font-variant-numeric:tabular-nums; white-space:nowrap}
             <tbody>
               <tr><td><code>dk_scores.json</code></td><td>Best Ball's <code>/season</code> player scores</td><td><code>tools/export_dk_scores.py</code></td><td class="num">weekly</td></tr>
               <tr><td>Six-field payload</td><td>Best Ball's V2 recommender</td><td><code>cli.py analysis-publish --no-dry-run</code></td><td class="num">48 h</td></tr>
-              <tr><td><code>stat_lines.json</code></td><td>Redraft &amp; Dynasty boards</td><td><code>tools/export_stat_lines.py</code></td><td class="num">7 days</td></tr>
-              <tr><td><code>weekly_props.json</code></td><td>Start/sit, waivers, DFS</td><td><code>tools/export_props.py</code></td><td class="num">24 h</td></tr>
+              <tr><td><code>stat_lines.json</code></td><td>Redraft &amp; Dynasty boards; start/sit's last fallback</td><td><code>tools/export_stat_lines.py</code></td><td class="num">7 days</td></tr>
+              <tr><td><code>weekly_props.json</code></td><td>Start/sit, waivers, DFS</td><td><code>tools/export_props.py</code></td><td class="num">6 h for start/sit and waivers, else 24 h</td></tr>
               <tr><td><code>dynasty_values.json</code></td><td>Dynasty</td><td><code>tools/export_dynasty_values.py</code></td><td class="num">14 days</td></tr>
               <tr><td><code>lateround.json</code></td><td>Start/sit</td><td><code>tools/export_lateround.py</code></td><td class="num">weekly</td></tr>
               <tr><td><code>lateround_dynasty.json</code></td><td>Dynasty trades — LateRound's career board</td><td><code>tools/export_lateround_dynasty.py</code></td><td class="num">per capture</td></tr>
               <tr><td><code>fantasypros_ros.json</code></td><td>Trades — the consensus (6 of 30 experts, the free page)</td><td><code>tools/export_fantasypros_ros.py</code></td><td class="num">weekly</td></tr>
               <tr><td><code>redraft_values.json</code></td><td>Trades — FantasyCalc redraft prices, one board per league shape</td><td><code>tools/export_redraft_values.py</code></td><td class="num">weekly</td></tr>
               <tr><td><code>waiver_buzz.json</code></td><td>Waivers — trending adds, news, the week's columns</td><td><code>tools/export_waiver_buzz.py</code></td><td class="num">72 h</td></tr>
-              <tr><td><code>season_stats.json</code></td><td>Waivers — the ROS column: this season's real stat line per game, scored by each league (since 20 Oct; it was the preseason projection). Also read by <code>export_props.py</code>: a no-market player's <code>season_ppg</code> is his real DK rate once he has 3 games (since 21 Nov)</td><td><code>tools/export_season_stats.py</code></td><td class="num">weekly</td></tr>
+              <tr><td><code>season_stats.json</code></td><td>Waivers — the ROS column: this season's real stat line per game, scored by each league (since 20 Oct; it was the preseason projection). Start/sit's second fallback for a player with no market price (since 23 Dec). Also read by <code>export_props.py</code>: a no-market player's <code>season_ppg</code> is his real DK rate once he has 3 games (since 21 Nov)</td><td><code>tools/export_season_stats.py</code></td><td class="num">weekly</td></tr>
               <tr><td><code>usage.json</code></td><td>Fantasy HQ's Usage &amp; luck tab — expected vs actual points per game, the half-and-half estimate, rise/fall calls, NGS (all held out on 2025 by <code>tools/backtest_xfp_predictive.py</code>)</td><td><code>tools/export_usage.py</code></td><td class="num">weekly</td></tr>
               <tr><td><code>playoff_bracket.json</code></td><td>Playoff best ball's <code>/playoff</code>, via <code>cli.py playoff-publish</code>: team ratings from market spreads and each team's chance to play in each round. Until week 18 is over it is <code>mode: season_sim</code> (<code>pipeline/season_sim.py</code>): the rest of the regular season simulated 2,000 times into seeds, with the NFL tiebreakers and a measured rating drift, so every team carries P(makes it) and P(bye)</td><td><code>cli.py playoff-bracket</code></td><td class="num">per line move</td></tr>
               <tr><td><code>playoff_players.json</code></td><td>Playoff best ball's simulator: every skill player on a playoff team (all 32 teams mid-season), DK points per game, injury status and depth chart, <code>avail</code> = measured P(still playing by January), plus the measured week-score constants</td><td><code>tools/export_playoff_players.py</code></td><td class="num">per line move</td></tr>
@@ -601,6 +617,7 @@ tools/refresh-sources.sh --publish
           <ul>
             <li><code>projections/README.md</code>: how to run it</li>
             <li><code>projections/ARCHITECTURE.md</code>: why it's shaped this way</li>
+            <li><code>projections/docs/PRODUCT.md</code>: what you want from it</li>
             <li><code>best-ball-draft/docs/STATUS.md</code>: projections and best ball together</li>
             <li>Slash commands <code>/update-projections</code>, <code>/nightly-review</code></li>
           </ul>
@@ -621,6 +638,7 @@ tools/refresh-sources.sh --publish
         <div><dt>Stores</dt><dd>Postgres (survives) · local <code>drafts.db</code></dd></div>
         <div><dt>Keyed on</dt><dd><code>dk_player_id</code></dd></div>
         <div><dt>Health</dt><dd><code>tools/preflight.py</code> · no test suite, by design</dd></div>
+        <div><dt>Changes</dt><dd>Need a sign-in, once per browser, at <code>/login</code> (since 26 Dec)</dd></div>
       </dl>
     </header>
 
@@ -660,9 +678,10 @@ tools/refresh-sources.sh --publish
               <tr><td><code>/history</code></td><td>Past drafts and player exposure.</td></tr>
               <tr><td><code>/season</code></td><td>Every entry's pod standing, on one page that works on a phone. All scores are DK's. <b>Since week 2 the player scores are rebuilt from nflverse</b>, because DK's per-entry lineups stopped at week 1; every rebuilt lineup must equal DK's own entry total, and the page labels them.</td></tr>
               <tr><td><code>/news</code></td><td>News pushed from the Mac. “Price moved” is the view worth reading.</td></tr>
+              <tr><td><code>/login</code></td><td>Sign in once per browser with the app key. Without it a browser can look but not save. Since 26 Dec.</td></tr>
               <tr><td><code>/setup</code></td><td>DK sign-in, and the data freshness panel.</td></tr>
               <tr><td><code>/sandbox</code></td><td>Replay and test drafts.</td></tr>
-              <tr><td><code>/playoff</code></td><td>DK playoff best ball: every pick scored by simulated postseasons (chance to win each round's pod, reach the final, EV). Follows a live draft or runs a mock board. Inputs pushed from Projections by <code>cli.py playoff-publish</code>.</td></tr>
+              <tr><td><code>/playoff</code></td><td>DK playoff best ball: every pick scored by simulated postseasons (chance to win each round's pod, reach the final, EV). Follows a live draft or runs a mock board. Needs no sign-in. ▲ marks a stack pick, at half strength since 26 Dec, so it shows less often; it never changes the order. Inputs pushed from Projections by <code>cli.py playoff-publish</code>.</td></tr>
             </tbody>
           </table></div>
         </div>
@@ -675,6 +694,17 @@ tools/refresh-sources.sh --publish
             <li><b>Will he last to my next pick?</b> That estimate was calibrated on 33 real DraftKings boards, not the simulator.</li>
             <li><b>V2 wins at every contest size measured</b>: +43% at an 18-team final, +49% at 45.</li>
             <li><b>Playoff best ball</b> (<code>/playoff</code>, live since 17 Nov): a separate page for DK's playoff contests, which draft from November, valued by simulating the bracket rather than by V1/V2. Steps 1-3 are done, and <code>/playoff</code> is the page: the bracket (<code>cli.py playoff-bracket</code>) and player week scores (<code>tools/export_playoff_players.py</code>) in Projections, and the simulator <code>static/playoff-sim.js</code> here, checked by <code>node tools/playoff-sim-check.js</code> and <code>tools/playoff-rec-check.js</code>, and backtested on real 2016-25 postseasons (<code>tools/playoff-backtest.sh</code>). The plan is <code>docs/PLAYOFF_DESIGN.md</code>; draft week is <code>docs/PLAYOFF_RUNBOOK.md</code>.</li>
+            <li><b>New on <code>/playoff</code>, live 26 Dec.</b> The table settles faster: about 4 seconds instead of 27 on one test pick. A player listed Out or Doubtful is worth about 17% less until the seeds are final, except Charbonnet and Deebo Samuel, whom you expect back (<code>EXPECTED_BACK</code> in <code>static/playoff-sim.js</code>; review it with the news, clear it before next season). <b>● no reach</b> marks the best pick at most 6 spots ahead of ADP when the top one is further ahead. It is a mark only: it is never queued, and drafting that way tested no better.</li>
+          </ul>
+        </div>
+
+        <div class="blk">
+          <h2>Regular-season drafts in 2027</h2>
+          <ul>
+            <li><b>Built, not live</b> <span class="pill warn">planned for 1 Mar 2027</span>, once you say yes that day. It is saved in the Claude project's files, not in this repo.</li>
+            <li><b>What it adds:</b> one setting for the season, exposure counted per season, and the bookmark working on <code>/recommend</code> too: live picks, fresh ADP, and all 12 rosters saved when a draft ends. DraftKings refuses the app's own requests, so the bookmark is how the page sees a draft.</li>
+            <li><b>You draft in May and June</b>, when most season props are not posted yet. The plan is to start from current DraftKings ADP.</li>
+            <li><b>Tested on simulated drafts only.</b> Make the first real one a cheap one. Drag the bookmark to the bar again, and sign in at <code>/login</code> in that browser.</li>
           </ul>
         </div>
 
@@ -684,6 +714,7 @@ tools/refresh-sources.sh --publish
             <dt class="grp">app/ — the server</dt>
             <dt>app.py</dt><dd>Every page and API route.</dd>
             <dt>*_store.py</dt><dd>Postgres copies of rankings, drafts, projections, news, standings and tokens: whatever must survive a deploy.</dd>
+            <dt>auth.py</dt><dd>The sign-in, live 26 Dec. Every change is refused unless signed in or sent with the key, and a new write route is locked by default. Two exceptions, listed in the file: the live playoff draft endpoints, and uploads that check the key themselves. On <code>origin/master</code>, which is what Render runs.</dd>
             <dt>projections.py</dt><dd>Serves V2's inputs: the pushed payload, or the local fallback.</dd>
             <dt>analysis.py</dt><dd><span class="pill warn">frozen</span> The old analysis code, kept as a fallback. Edit Projections instead.</dd>
             <dt>season.py · news.py · dk_import.py</dt><dd>Standings, the news page, pulling finished drafts from DK.</dd>
@@ -691,6 +722,7 @@ tools/refresh-sources.sh --publish
             <dt>data/player_cache.json</dt><dd>Committed on purpose: it seeds a cold database after a deploy.</dd>
             <dt class="grp">tools/ — run from the Mac</dt>
             <dt>preflight.py</dt><dd>Is production serving real, current data? Every check is a failure that really happened.</dd>
+            <dt>check-auth.py</dt><dd>Is every write still locked? Run it after touching <code>app/auth.py</code>, and with <code>--target &lt;host&gt;</code> after a deploy.</dd>
             <dt>refresh-seed.py</dt><dd>Refresh and validate the committed pool seed.</dd>
             <dt>compare-models.js</dt><dd>The harness: V1 vs V2 through simulated drafts and seasons.</dd>
             <dt>check-model-change.js</dt><dd>Who moved, in both models, on real boards. It also runs automatically when a scoring file is edited.</dd>
@@ -705,6 +737,7 @@ tools/refresh-sources.sh --publish
           <h2>Rules worth remembering</h2>
           <ul>
             <li><b>Pushing to <code>master</code> deploys production.</b> Commit freely; ask before pushing.</li>
+            <li><b>Reading is open to anyone; changing is not.</b> The auto-queue endpoints stay open until playoff drafts close, about 16 Jan, because the bookmark is not signed in.</li>
             <li><b>A 200 doesn't mean your deploy landed.</b> Poll for something only the new build serves.</li>
             <li><b>Restart the server after editing a template</b>; it runs without reload.</li>
             <li><b>Harness dollar figures are meaningless.</b> Read only V1 vs V2 differences; noise is about ±$2.</li>
@@ -731,7 +764,7 @@ node tools/check-model-change.js
         <div class="blk">
           <h2>Runs by itself</h2>
           <ul>
-            <li><b>Standings capture</b>: Tuesday 08:30, after the export it rebuilds lineups from, and again Wednesday 08:30 as the retry. While DK's lineups stay frozen it refuses from Thursday, when a live week and a finished one look alike.</li>
+            <li><b>Standings capture</b> (<span class="pill mute">paused</span> since 17 Dec): was Tuesday 08:30, after the export it rebuilds lineups from, and again Wednesday 08:30 as the retry. While DK's lineups stay frozen it refuses from Thursday, when a live week and a finished one look alike.</li>
             <li><b>Auto-queue</b>: every 5 min while loaded. Its deadline (7 Sep, 21:00) has passed, so it does nothing until you re-arm it.</li>
             <li><b>Model-change hook</b>: on every edit to a scoring file.</li>
           </ul>
@@ -742,6 +775,7 @@ node tools/check-model-change.js
           <ul>
             <li><code>CLAUDE.md</code>: operations and traps</li>
             <li><code>docs/STATUS.md</code>: what's live and what's open</li>
+            <li><code>docs/PRODUCT.md</code>: what you want from it</li>
             <li><code>docs/V2_DESIGN.md</code>: the model, and the dead ends in §4</li>
             <li><code>docs/PROJECTIONS_SPLIT.md</code>: the contract with Projections</li>
             <li><code>docs/guide.html</code>: the handbook</li>
@@ -762,7 +796,8 @@ node tools/check-model-change.js
         <div><dt>Runs</dt><dd>CLI · live draft board at <code>:8200</code>, open to your wifi</dd></div>
         <div><dt>Store</dt><dd><code>data/leagues.db</code>, a cache of Sleeper that's safe to delete</dd></div>
         <div><dt>Keyed on</dt><dd><code>sleeper_id</code> · does no name matching</dd></div>
-        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="sleeper">497</span> tests</dd></div>
+        <div><dt>Season</dt><dd>Ends with NFL week 17; its five tasks pause 5 Jan 2027</dd></div>
+        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="sleeper">554</span> tests</dd></div>
       </dl>
     </header>
 
@@ -813,7 +848,7 @@ node tools/check-model-change.js
           <ul>
             <li><b>Availability first.</b> Sleeper's IR/Out/Suspended flags, plus <code>data/unavailable.json</code> for what Sleeper can't say. Every entry there needs an <code>until</code> date.</li>
             <li><b>Your IR slot is not your lineup.</b> A player there can't start until he's moved to the active roster, which needs a bench spot, so he's left out and listed under <code>IN YOUR IR SLOT</code> with the number he would have had (7 Oct: it had started Goedert from IR).</li>
-            <li><b>The number is the market's.</b> Where DK hasn't posted a player's prop yet, he falls back to his season rate, and the row says so.</li>
+            <li><b>The number is the market's, and only a fresh one counts.</b> Since 26 Dec props over 6 hours old are ignored completely, in <code>startsit</code> and <code>waivers</code> (<code>MARKET_FRESH_HOURS</code> in <code>leagues/weekly.py</code>), and the run says so. With no price, a player gets Sleeper's projection for the week, then this season's average, then the preseason number, each labelled.</li>
             <li><b>Quarterbacks lose their modelled interceptions</b> (since 8 Oct): DK posts no market, so the export's <code>exp_int</code> is scored at each league's own rate (−1 in NNCC, −2 in the other three), and the row calls it a model. An export without it is named on the row, not scored as zero picks. The 300/100-yard bonus odds are not scored: the yards under them already read high.</li>
             <li><b>Defences are a model</b> built on the opponent's implied total, and counted separately from market prices.</li>
             <li><b>The lineup is a maximum-weight matching</b>, not a sort. Flexible slots go to the latest kickoffs so a late scratch can still be swapped.</li>
@@ -885,6 +920,7 @@ tools/weekly.sh
         <div class="blk">
           <h2>Still to build</h2>
           <ul>
+            <li><b>Life without LateRound.</b> <code>needs</code>, <code>gaps</code> and <code>trades</code> still need its rest-of-season file, and dynasty trades its dynasty file too. Until they are moved to our own ranks plus free sources, they do not run without it. Start/sit would lose only its tie-breaker, waivers one column.</li>
             <li>Trades, the rest. <code>cli.py trades</code> finds buy/sell targets and fair 1-for-1s in every league; every pair is checked against both whole rosters (starters plus depth, <code>THINS</code> when a position falls short); it does not yet do 2-for-1 packages.</li>
           </ul>
         </div>
@@ -892,9 +928,10 @@ tools/weekly.sh
           <h2>Read more</h2>
           <ul>
             <li><code>sleeper/README.md</code></li>
+            <li><code>sleeper/docs/PRODUCT.md</code>: what you want from it</li>
             <li><code>sleeper/docs/DRAFT_DAY.md</code>: runbook, queue by browser</li>
             <li><code>.claude/commands/startsit.md</code></li>
-            <li><code>.claude/commands/inactives.md</code>: swap a confirmed-Out starter before kickoff, proven by <code>sleeper/tools/lineup_guard.py</code></li>
+            <li><code>.claude/commands/inactives.md</code>: report a confirmed-Out starter and who could replace them before kickoff; <code>sleeper/tools/lineup_guard.py</code> checks every slot is filled</li>
             <li><a href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq">Fantasy HQ</a>: this week's lineups, waivers, usage &amp; luck and news, on the phone (private Artifact)</li>
           </ul>
         </div>
@@ -968,6 +1005,7 @@ tools/weekly.sh
 
         <div class="blk">
           <h2>Shared with Redraft</h2>
+          <p><b>After week 17</b> the weekly tasks pause for these two leagues as well (5 Jan 2027). Trade values and trade ideas were never scheduled, so ask whenever you want them; the news archive keeps running.</p>
           <p>Weekly start/sit, waivers, <code>tools/weekly.sh</code>, and every module in <code>leagues/</code> except <code>dynasty.py</code>. <a href="#redraft">See Redraft →</a></p>
         </div>
       </div>
@@ -1018,7 +1056,7 @@ cd ../sleeper
         <div><dt>Runs</dt><dd>CLI · board at <code>:8300</code>, open to your wifi</dd></div>
         <div><dt>Reads</dt><dd><code>projections/data/weekly_props.json</code>; its own committed copy only when that is absent (a clone)</dd></div>
         <div><dt>Joined on</dt><dd>Name keys via <code>match_keys</code>. No id overlap exists (0 of 746).</dd></div>
-        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="dfs">610</span> tests · <code>cli.py scorecard</code> and <code>cli.py accuracy</code> weekly</dd></div>
+        <div><dt>Health</dt><dd><code>cli.py doctor</code> · <span data-tests="dfs">745</span> tests · <code>cli.py scorecard</code> and <code>cli.py accuracy</code> weekly</dd></div>
       </dl>
     </header>
 
@@ -1037,7 +1075,7 @@ cd ../sleeper
         <g><rect class="box" x="800" y="87" width="200" height="56" rx="6" fill="#fff"/><text class="t2" x="814" y="111" fill="currentColor">Lineups → CSV</text><text class="s" x="814" y="130" fill="currentColor">you upload it to DK</text></g>
       </svg>
       </div>
-      <figcaption>Every player carries a <em>basis</em>. <code>market</code> means real yardage lines; <code>season</code> means DK propped him but not on yardage, so his ESPN season rate stands in; <code>sleeper</code> (added 18 Sep) means DK priced nothing at all, so even <code>season</code> had no record to fall back onto — Sleeper's weekly model fills that gap, joined by id, checked last; <code>thin</code> means none of the three. Re-export before lock and <code>season</code>/<code>sleeper</code> rows turn into <code>market</code> rows.</figcaption>
+      <figcaption>Every player carries a <em>basis</em>. <code>market</code> means real yardage lines; <code>sleeper-week</code> means DK has no yardage line for him, so Sleeper's projection for this week stands in; <code>season</code>, his ESPN season rate, is used when Sleeper has no line for the week; <code>sleeper</code> (added 18 Sep) means DK priced nothing at all, so even <code>season</code> had no record to fall back onto — Sleeper's weekly model fills that gap, joined by id, checked last; <code>thin</code> means none of these. Re-export before lock and the fallback rows turn into <code>market</code> rows.</figcaption>
     </figure>
 
     <div class="grid2">
@@ -1047,7 +1085,7 @@ cd ../sleeper
           <ul>
             <li><b>Solved exactly</b> (CBC), not greedily, so no salary is left on the table.</li>
             <li><b><code>--stack</code></b> pairs a QB with his own pass catcher, only from teams implied at 23+ points.</li>
-            <li><b><code>--max-exposure</code></b> (0.6 default) stops five lineups from being the same bet.</li>
+            <li><b>No player in more than 2 lineups</b> on a day of five or fewer, defences included, so they are not all the same bet. Above five, <code>--max-exposure</code> (0.6 default) sets the share and defences are exempt. The showdown game scripts are outside the cap.</li>
             <li><b><code>--objective mean</code></b> for 50/50s and double-ups; <b><code>ceiling</code></b> for big tournaments.</li>
             <li><b><code>--top-games 2 --min-bringback 1</code></b> takes quarterbacks from the highest-total games and adds an opposing player. <b>Top-games is on trial</b>: a large-field tournament ladder still sets it, but the builds have passed <code>--top-games 0</code> since 11 Oct, and this season the top 1% took QBs from those games at 0.86× the field's rate over 5 slates. The scorecard's 6-slate threshold is decided by a one-off Claude task on Mon 19 Oct, 10:00 (below, under What runs by itself).</li>
             <li><b>Defences are projected</b> from the opponent's implied total, so the optimiser no longer just buys the cheapest.</li>
@@ -1076,7 +1114,7 @@ cd ../sleeper
           <dl class="mods">
             <dt>dfs/salaries.py</dt><dd>DK slates and salaries, this repo's own platform data. Refuses a slate with no DST.</dd>
             <dt>dfs/props.py</dt><dd>Reads the props export and joins it with a punctuation fold and <code>match_keys</code>.</dd>
-            <dt>dfs/scoring.py points_for</dt><dd>market → season → sleeper, in trust order; the basis travels with every number.</dd>
+            <dt>dfs/scoring.py points_for</dt><dd>market → sleeper-week → season → sleeper, in trust order; the basis travels with every number.</dd>
             <dt>dfs/showdown.py</dt><dd>Single-game captain mode — same scoring tiers as Classic, its own <code>from_sleeper</code> coverage count.</dd>
             <dt>dfs/scoring.py</dt><dd>DK Classic scoring and roster rules.</dd>
             <dt>dfs/optimize.py</dt><dd>Exact lineup construction, stacks, exposure, game environment.</dd>
@@ -1092,6 +1130,7 @@ cd ../sleeper
             <dt>tools/backtest_field_sim.py</dt><dd>Tested 13 Oct and not adopted: choosing showdown lineups by simulated payout against a simulated field (Haugh &amp; Singal's method). Two findings to keep. A field drawn from the ownership estimates alone scores 5–25 points below the real one, because real entrants build efficient lineups, so it has to be resampled to the real fields' gap from the best lineup before it means anything. Even then, the picks changed with the random seed at 3,000 simulations and paid below the ceiling build. Uses numpy, added to the venv for this tool only.</dd>
             <dt>dfs/winners.py</dt><dd>How the top of a showdown field won, and whether our builder could have made it. Reads the best 100 entries of each contest, which every import keeps whole since 9 Oct (table <code>field_top</code>; the 1-in-40 sample usually misses first place). First reading, five games: every winning lineup reachable; winning captains WR in 4, at 10–18% captain ownership; the punt cut blocked some top lineups in 2.</dd>
             <dt>dfs/paper.py</dt><dd>Paper trading. First read (Weeks 1–2): the entry count moved the spread, not the sign — every lineup rests on the same projections, so whether volume pays is whether the edge holds across weeks.</dd>
+            <dt>dfs/brake.py</dt><dd>Says when the script night drops to the five $1 lineups alone and when the full plan comes back, from the user's own results and the paper trade. Every script build prints it; scorecard row <code>sd-brake</code>.</dd>
             <dt>dfs/scorecard.py</dt><dd>The weekly scorecard: real results by product, both paper trades, showdown lineups by build order, the estimate grades, the projection grade, your entries against the builder's nearest lineup, and every standing rule's threshold against a reading it computes. Reads <code>ownership.db</code>, never fetches. The same rules head <code>docs/STATUS.md</code>.</dd>
             <dt>dfs/paper_showdown.py</dt><dd>Paper trading for showdown: 20 lineups per kind per game, off the props <code>showdown</code> archives whenever it runs before kickoff (nothing else keeps a TNF/MNF export). First read (7 games): the builder's lineups 1–3 cash 57% against ~21% chance, lineups 4–20 at chance — enter 1–3 a game.</dd>
             <dt>dfs/export.py</dt><dd>DK's upload CSV. A file, never an upload. Per-slot ids from the draftables API, or from the salary CSV when it refuses (its id is the slot id; FLEX is that plus one, measured and re-checked per slate). Showdown too since 14 Oct (<code>showdown --csv</code>): CPT + five FLEX, the captain's id read off the 1.5x price pair — before that every showdown entry was typed by hand.</dd>
@@ -1124,7 +1163,7 @@ tools/gameday.sh -n 4 &lt;id&gt; -n 1 &lt;id&gt; --serve
             <dt>lineups --contest</dt><dd>Build for one contest: its slate, and its ladder's objective, stack, bring-back and game filter for any flag not given.</dd>
             <dt>contests · replay</dt><dd>Every contest that ran on a slate (lobby snapshot before lock, id scan after); where your lineups would have finished in each of them. <code>replay --volume</code>: the paper-trading record — would more entries have made money, week by week. <code>--showdown</code>: the same, game by game.</dd>
             <dt>screen · stacks</dt><dd>Value within position; teams by implied total.</dd>
-            <dt>lineups · showdown</dt><dd>Classic and single-game builds. <code>showdown</code> exports its own game's props first (<code>export_props.py --game</code> — the weekly export refuses late in the week), prints estimated captain ownership (<code>cpt~</code>), names the cheap non-market players it left out (<code>punts:</code>; <code>--keep-punts</code> to allow them), caps the night at two per player across builds with <code>--ledger</code>, <code>--scripts</code> builds five game-script lineups for a $1 tournament instead (3 favourite-heavy, 2 underdog-heavy, outside the cap) and records them to <code>data/&lt;date&gt;-&lt;game&gt;-scripts.csv</code> — they <b>replace</b> the two at $2–5, same money, and since 9 Nov they are the <b>default</b> showdown plan for upside (<code>/showdown</code> builds them unless you ask for two at $2–5; scorecard row <code>sd-five-dollar</code>), and before kickoff archives its props for the showdown paper trade. <code>--json</code> merges each build into the day's file for the Fantasy HQ DFS tab (<code>tools/dashboard_showdown.py</code> counts exposure across builds).</dd>
+            <dt>lineups · showdown</dt><dd>Classic and single-game builds. <code>showdown</code> exports its own game's props first (<code>export_props.py --game</code> — the weekly export refuses late in the week), prints estimated captain ownership (<code>cpt~</code>), names the cheap non-market players it left out (<code>punts:</code>; <code>--keep-punts</code> to allow them), caps the night at two per player across builds with <code>--ledger</code>, <code>--scripts</code> builds game-script lineups instead (five for $1 tournaments, 3 favourite-heavy and 2 underdog-heavy, plus the first again in one dearer single entry; where a game has none, the same five captains again at $1; its <code>PLAN:</code> line says which; outside the cap) and records them to <code>data/&lt;date&gt;-&lt;game&gt;-scripts.csv</code> — they <b>replace</b> the two at $2–5, and since 9 Nov they are the <b>default</b> showdown plan for upside (<code>/showdown</code> builds them unless you ask for two at $2–5; scorecard row <code>sd-five-dollar</code>), and before kickoff archives its props for the showdown paper trade. <code>--json</code> merges each build into the day's file for the Fantasy HQ DFS tab (<code>tools/dashboard_showdown.py</code> counts exposure across builds).</dd>
             <dt>swap</dt><dd>Late swap for lineups already entered: keeps each one and refills only the slot of a player DK marks OUT/IR (or named with <code>--out</code>); a captain out is replaced from his own side. Prints the OUT → IN edits for DK; the pre-lock task runs it on the early lineups. Built 2026-11-10 after a from-scratch rebuild for one OUT player traded away the Bills DST (BUF @ MIN).</dd>
             <dt>sim</dt><dd>What-if viewer: plays the game thousands of times (correlated players, cheap shade on) and shows each lineup's bad / typical / great night and its chance of the top 1%, overall and per game script. The top-1% line is each simulated game's best possible lineup x 0.93 (measured on 24 showdowns). Calibrated by <code>tools/gamesim_calibration.py</code>: 4.3 top-1% lineups predicted vs 5 real; its script lean is a coin flip. Never picks real lineups (that was rejected 2026-10-13); its own picks are paper-traded (row sd-sim-pick), and the pre-lock task refreshes the page each showdown night. Page: <code>tools/gamesim_page.py</code> &rarr; the Showdown What-If Artifact.</dd>
             <dt>postmortem</dt><dd>One showdown from our side: our lineups (DK's imported entries, else the night's record files) scored and placed in the field really entered, what sank each one, the ordinary build beside them, and which of the winners' levers we held. A field that was never stored is replaced by the nearest one, marked <code>PROXY</code>. First run (DAL @ PHI): scores and ranks matched DK's exactly, and it found the five were entered in the First Down, not the Singleback they were built for.</dd>
@@ -1135,14 +1174,16 @@ tools/gameday.sh -n 4 &lt;id&gt; -n 1 &lt;id&gt; --serve
             <dt>scorecard</dt><dd>The week on one page, each number beside the decision it feeds; a crossed threshold is flagged. <code>--html</code> writes the page, <code>--markdown</code> the table atop STATUS.md.</dd>
             <dt>serve · doctor</dt><dd>Web board (Run / Explore / Track), <code>--contest</code> opens it on one; what it's resting on, and how old.</dd>
             <dt>tools/gameday.sh</dt><dd>The Sunday routine: newest export, doctor, one build per contest, the board. Every build also goes to the Fantasy HQ DFS tab's Classic view (<code>lineups --json</code>, <code>tools/dashboard_classic.py</code>); <code>/sunday</code> uploads it.</dd>
+            <dt>tools/dk_fetch.py</dt><dd>Tonight's showdown salaries, contest list and props, each asked for once, for the scheduled morning build, plus the odds once more for the evening check. A refusal stops it for seven days; the two bookmarklets are the backup.</dd>
             <dt>/showdown</dt><dd>The showdown-night routine (Thursday, Sunday night, Monday): one ledger and one day file for every contest, then the Fantasy HQ DFS tab.</dd>
           </dl>
         </div>
         <div class="blk">
           <h2>Runs by itself</h2>
           <ul>
-            <li><b>Sunday export</b>: 08:30 and 10:45. Refreshes props, checks them, commits and pushes, so another machine can pull.</li>
-            <li><b>Ownership import</b>: Monday and Tuesday 09:00. Keeps the field and your entries for every contest you played, then the other big contests on those slates, so <code>replay</code> can place your lineups in all of them. Then it paper-trades the slate: 150 lineups off the last props commit before lock, replayed at 1–150 entries (<code>replay --volume</code>). Then every showdown with archived props: its fields, entered or not, and 20 lineups per kind at 1–20 entries (<code>replay --volume --showdown</code>). Then it grades the point projections of every new game against what players scored (<code>accuracy</code>). Then five-at-$1 vs two-at-$2–5 on every showdown with a field (<code>tools/entry_count.py</code>), and the game-script captain rules paper-traded on every showdown since 2026-11-03, the favourite RB + own DST script since 2026-11-10, the game simulator's own five and favourite scripts keeping one underdog player, both since 2026-11-14, held out (<code>tools/script_captains.py</code>). Then the scorecard: <code>data/scorecard.html</code>, which a Claude session republishes as its Artifact — launchd cannot. Last, <code>cli.py backup</code>: a rotated copy of <code>ownership.db</code>, the one file DraftKings won't refill (on this disk only, for now).</li>
+            <li><b>Sunday export</b> (<span class="pill mute">paused</span> since 17 Dec, while the DraftKings pause lasts): 08:30 and 10:45. Refreshes props, checks them, commits and pushes, so another machine can pull.</li>
+            <li><b>Ownership import</b> (paused with it): Monday and Tuesday 09:00. Keeps the field and your entries for every contest you played, then the other big contests on those slates, so <code>replay</code> can place your lineups in all of them. Then it paper-trades the slate: 150 lineups off the last props commit before lock, replayed at 1–150 entries (<code>replay --volume</code>). Then every showdown with archived props: its fields, entered or not, and 20 lineups per kind at 1–20 entries (<code>replay --volume --showdown</code>). Then it grades the point projections of every new game against what players scored (<code>accuracy</code>). Then five-at-$1 vs two-at-$2–5 on every showdown with a field (<code>tools/entry_count.py</code>), and the game-script captain rules paper-traded on every showdown since 2026-11-03, the favourite RB + own DST script since 2026-11-10, the game simulator's own five and favourite scripts keeping one underdog player, both since 2026-11-14, held out (<code>tools/script_captains.py</code>). Then the scorecard: <code>data/scorecard.html</code>, which a Claude session republishes as its Artifact — launchd cannot. Last, <code>cli.py backup</code>: a rotated copy of <code>ownership.db</code>, the one file DraftKings won't refill (on this disk only; one copy was taken off the Mac by hand on 26 Dec).</li>
+            <li><b>Showdown nights</b> (Thursday, Sunday, Monday): lineups to enter at 09:50, one answer about 18:00 once the inactives are in, and a reminder about 18:45 only if a change is not marked done. Steps: <code>dfs/docs/SHOWDOWN-DAY.md</code>. These stay on after week 17; a Saturday playoff game is not covered.</li>
             <li><b>Each run keeps its own log</b> in <code>data/sunday-export/</code> or <code>data/monday-ownership/</code>; <code>latest.txt</code> is the last <em>scheduled</em> run, and <code>doctor</code> says when one exited non-zero.</li>
           </ul>
         </div>
@@ -1157,6 +1198,9 @@ tools/gameday.sh -n 4 &lt;id&gt; -n 1 &lt;id&gt; --serve
           <ul>
             <li><code>dfs/README.md</code>: what the app is</li>
             <li><code>dfs/docs/STATUS.md</code>: where it stands, week by week</li>
+            <li><code>dfs/docs/PRODUCT.md</code>: what you want from it</li>
+            <li><code>dfs/research/</code>: <code>BACKLOG.md</code>, the lab's queue, and the dated studies</li>
+            <li><code>dfs/.claude/skills/verify/SKILL.md</code>: how a code change is checked against a stored showdown</li>
             <li><a href="https://claude.ai/artifact/KEC3bfsVFG5fNx4Aznz7pM">DFS scorecard</a>: the week's results and every rule's threshold (private Artifact)</li>
             <li><a href="https://claude.ai/artifact/V29D8kzo8Qenzr8U7nnAvq#dfs">Fantasy HQ, DFS tab</a>: the day's Classic and showdown builds and exposure, no money</li>
           </ul>
@@ -1174,22 +1218,23 @@ tools/gameday.sh -n 4 &lt;id&gt; -n 1 &lt;id&gt; --serve
       <p class="lede">Everything you run yourself, on the day to run it. The fantasy week turns over on Tuesday night, when waivers are the question, and ends with Monday night's game — so the days run in that order. What runs by itself is noted on each day; the full list is <a href="#schedule">What runs by itself</a>.</p>
     </header>
 
-    <p class="note"><b>Nothing here acts for you, with one exception.</b> Every command reads and recommends. Waiver claims, lineups and DFS entries are set by you, in Sleeper or DraftKings. The exception is an inactives run you ask for (<code>/inactives</code>), which swaps a confirmed-Out starter before kickoff.</p>
+    <p class="note"><b>Nothing here acts for you.</b> Every command reads and recommends. Waiver claims, lineups and DFS entries are set by you, in Sleeper or DraftKings.</p>
 
     <div class="blk" style="margin-top:26px">
       <h2>At a glance</h2>
       <div class="tbl frame"><table>
         <thead><tr><th>Day</th><th>Runs by itself</th><th>You do</th></tr></thead>
         <tbody>
-          <tr><td>Tuesday</td><td>best-ball standings, weekly xFP, DFS import retry · <b>14:00 the <code>/tuesday</code> report</b> (Claude task), which also refreshes Fantasy HQ and grades our own projections · playoff odds 09:00 · showdown grade 10:05</td><td>Read the report it sends, then make waiver claims. <span class="pill warn">by Wed 02:11</span></td></tr>
-          <tr><td>Wednesday</td><td>best-ball standings retry · start/sit refresh 09:00, notifies only on a change</td><td>Optional: re-check waivers after each league clears.</td></tr>
-          <tr><td>Thursday</td><td>start/sit refresh 09:00 · showdown rebuild 18:25</td><td><code>/startsit</code> <b>only</b> if you start someone Thursday night. <code>/showdown &lt;contest ids&gt;</code> for the night's showdown.</td></tr>
-          <tr><td>Fri / Sat</td><td>start/sit refresh 09:00</td><td>Refresh dynasty values (three commands below); tidy <code>unavailable.json</code>.</td></tr>
-          <tr><td>Sunday</td><td>DFS props export 08:30 &amp; 10:45 · <b>10:50 the <code>/startsit</code> report</b> (Claude task), which also refreshes Fantasy HQ's This week · showdown rebuild 18:25 · playoff odds 23:45</td><td>Read the start/sit report, set Sleeper lineups. <b><code>/sunday &lt;contest ids&gt;</code></b>, upload DFS lineups. <span class="pill warn">lock 12:00</span></td></tr>
-          <tr><td>Monday</td><td>DFS ownership import + estimate grade + paper trading + projection grade + scorecard + db backup 09:00 · showdown grade 10:05 · drift report 10:30 · showdown rebuild 18:25</td><td>Read the DFS scorecard: ask a session to republish <code>dfs/data/scorecard.html</code>, or <code>dfs/cli.py scorecard</code>. A flagged row means re-read that rule's evidence. <code>dfs/cli.py postmortem</code> to grade each showdown night from our side (Monday night's on Tuesday: the same job runs again at 09:00 and imports it), <code>dfs/cli.py winners</code> for how it was won.</td></tr>
+          <tr><td>Tuesday</td><td>weekly xFP · best-ball standings, DFS import retry (both paused) · DFS lab 13:00 · <b>14:00 the <code>/tuesday</code> report</b> (Claude task), which also refreshes Fantasy HQ and grades our own projections · playoff odds 09:00 · showdown grade 10:05</td><td>Read the report it sends, then make waiver claims. <span class="pill warn">by Wed 02:11</span></td></tr>
+          <tr><td>Wednesday</td><td>model lab 10:00 · best-ball standings retry (paused)</td><td>Optional: re-check waivers after each league clears.</td></tr>
+          <tr><td>Thursday</td><td>start/sit refresh 09:00, notifies only on a change · showdown lineups 09:50 · one answer about 18:00 · reminder if needed</td><td><code>/startsit</code> <b>only</b> if you start someone Thursday night. <code>/showdown &lt;contest ids&gt;</code> for the night's showdown.</td></tr>
+          <tr><td>Fri / Sat</td><td>Saturday only: start/sit refresh 09:00</td><td>Refresh dynasty values (three commands below); tidy <code>unavailable.json</code>.</td></tr>
+          <tr><td>Sunday</td><td>DFS props export 08:30 &amp; 10:45 (paused) · <b>10:50 the <code>/startsit</code> report</b> (Claude task), which also refreshes Fantasy HQ's This week · showdown lineups 09:50 · one answer about 18:00 · reminder if needed · playoff odds 23:45</td><td>Read the start/sit report, set Sleeper lineups. <b><code>/sunday &lt;contest ids&gt;</code></b>, upload DFS lineups. <span class="pill warn">lock 12:00</span></td></tr>
+          <tr><td>Monday</td><td>DFS ownership import + estimate grade + paper trading + projection grade + scorecard + db backup 09:00 (paused) · showdown grade 10:05 · drift report 10:30 · showdown lineups 09:50 · one answer about 18:00 · reminder if needed</td><td>Read the DFS scorecard: ask a session to republish <code>dfs/data/scorecard.html</code>, or <code>dfs/cli.py scorecard</code>. A flagged row means re-read that rule's evidence. <code>dfs/cli.py postmortem</code> to grade each showdown night from our side (Monday night's on Tuesday: the same job runs again at 09:00 and imports it), <code>dfs/cli.py winners</code> for how it was won.</td></tr>
                   </tbody>
       </table></div>
       <p><b>The Claude tasks</b>, with what each does and when, are on <a href="#schedule">What runs by itself</a>. They run only while the Claude app is open. None claims, bids or enters a contest. Tuesday's LateRound recapture needs your signed-in Chrome; if the login has lapsed, the report says so on its first line and uses the last capture.</p>
+      <p><b>After week 17</b> the Sleeper half of this page stops: the start/sit, waivers, pre-kickoff and outcome tasks pause on Tue 5 Jan 2027 at 20:00. Showdowns and playoff best ball carry on.</p>
       <p>Three things a week, really: <code>/tuesday</code>, <code>/startsit</code> + <code>/sunday</code> on Sunday morning, and dynasty values before the weekend. The days below are the detail.</p>
     </div>
 
@@ -1198,7 +1243,7 @@ tools/gameday.sh -n 4 &lt;id&gt; -n 1 &lt;id&gt; --serve
       <div class="day">
         <div class="dname"><span>Tuesday</span><small>night, before waivers run</small></div>
         <div class="dbody">
-          <p class="auto"><span class="pill mute">runs itself</span> 08:00 weekly xFP snapshot (actual vs. expected FP + team stats) and DK points export · 08:30 best-ball standings to <code>/season</code> · 09:00 DFS ownership import, second attempt</p>
+          <p class="auto"><span class="pill mute">runs itself</span> 08:00 weekly xFP snapshot (actual vs. expected FP + team stats) and DK points export · <span class="pill mute">paused</span> 08:30 best-ball standings to <code>/season</code> · 09:00 DFS ownership import, second attempt</p>
           <h3>Run <code>/tuesday</code></h3>
           <p>It does all six steps below and reads the output for you, starting from what each roster needs: every claim in the report names the need it fills. By hand:</p>
 <pre><span class="c"># 1. LateRound, in your signed-in browser</span>
@@ -1290,7 +1335,7 @@ cd ../sleeper &amp;&amp; .venv/bin/python cli.py dynasty</pre>
       <div class="day">
         <div class="dname"><span>Sunday</span><small>lineups lock</small></div>
         <div class="dbody">
-          <p class="auto"><span class="pill mute">runs itself</span> 08:30 and 10:45 DFS props export, committed and pushed</p>
+          <p class="auto"><span class="pill mute">paused</span> 08:30 and 10:45 DFS props export, committed and pushed, until you turn it back on</p>
           <h3>After 10:45, before the noon lock</h3>
 <pre><span class="c"># final lineups, all four Sleeper leagues</span>
 cd sleeper &amp;&amp; tools/weekly.sh           <span class="c"># or /startsit</span>
@@ -1310,7 +1355,7 @@ tools/gameday.sh -n 4 &lt;contest id&gt; -n 1 &lt;contest id&gt; --serve
       <div class="day">
         <div class="dname"><span>Monday</span><small>last game</small></div>
         <div class="dbody">
-          <p class="auto"><span class="pill mute">runs itself</span> 09:00 DFS ownership import from finished contests, plus the field and your entries, plus the other contests on the slate, then the paper trades (<code>replay --volume</code>, <code>--showdown</code>), then the projection grade (<code>accuracy</code>), then five-at-$1 vs two (<code>tools/entry_count.py</code>), then the script-captain rules and the favourite RB + DST script held out (<code>tools/script_captains.py</code>), then the scorecard (<code>data/scorecard.html</code>)</p>
+          <p class="auto"><span class="pill mute">paused</span> 09:00 DFS ownership import from finished contests, plus the field and your entries, plus the other contests on the slate, then the paper trades (<code>replay --volume</code>, <code>--showdown</code>), then the projection grade (<code>accuracy</code>), then five-at-$1 vs two (<code>tools/entry_count.py</code>), then the script-captain rules and the favourite RB + DST script held out (<code>tools/script_captains.py</code>), then the scorecard (<code>data/scorecard.html</code>)</p>
           <p>Nothing required. A Monday-night starter stays swappable until his kickoff. If DFS ownership matters to you, confirm the import ran — small contests get purged by DraftKings, and a week not imported is gone.</p>
 <pre><span class="c"># Tuesday, once the import has run: the same lineups, in every contest that night</span>
 cd dfs &amp;&amp; .venv/bin/python cli.py replay</pre>
@@ -1330,7 +1375,7 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
       <div class="blk">
         <h2>Off until next August</h2>
         <ul>
-          <li><b>Best ball</b> needs nothing — <code>/season</code> updates itself on Tuesdays. Check <code>best-ball-draft/data/season/standings.out</code> if it looks a week behind.</li>
+          <li><b>Season best ball</b> needs nothing from you each week, but <code>/season</code> no longer updates itself: its Tuesday job has been paused since 17 Dec.</li>
           <li><code>/update-projections</code>, <code>/nightly-review</code> and the nightly refresh are for drafting, which is over for 2026.</li>
           <li><code>tools/preflight.py</code> will report red until then, deliberately — see <code>best-ball-draft/docs/STATUS.md</code>.</li>
         </ul>
@@ -1353,14 +1398,14 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
         <tr><td><span class="dot" style="--c:var(--bb)"></span>Best Ball → <span class="dot" style="--c:var(--pj)"></span>Projections</td><td>The DK player pool and your rankings board</td><td><code>dk_player_id</code></td><td><code>analysis/spine.py</code> reads <code>/api/players</code>, <code>/api/rankings</code></td><td class="num">6 h pool</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>store.db</code> player-id table (read-only) and <code>stat_lines.json</code>, unscored</td><td><code>sleeper_id</code></td><td><code>tools/export_stat_lines.py</code></td><td class="num">7 days</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--dy)"></span>Dynasty</td><td><code>dynasty_values.json</code>: KTC + FantasyCalc</td><td><code>sleeper_id</code> via <code>mfl_id</code></td><td><code>tools/export_dynasty_values.py</code></td><td class="num">14 days</td></tr>
-        <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper &amp; <span class="dot" style="--c:var(--dfs)"></span>DFS</td><td><code>weekly_props.json</code>: per-game markets, <code>exp_td</code>, <code>exp_int</code>, <code>match_keys</code></td><td><code>name_key</code> <span class="pill warn">a name</span> with <code>sleeper_id</code> inside</td><td><code>tools/export_props.py</code></td><td class="num">24 h</td></tr>
+        <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper &amp; <span class="dot" style="--c:var(--dfs)"></span>DFS</td><td><code>weekly_props.json</code>: per-game markets, <code>exp_td</code>, <code>exp_int</code>, <code>match_keys</code></td><td><code>name_key</code> <span class="pill warn">a name</span> with <code>sleeper_id</code> inside</td><td><code>tools/export_props.py</code></td><td class="num">6 h for start/sit and waivers, else 24 h</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>lateround.json</code>: weekly ranks and tiers, kicker projections</td><td><code>sleeper_id</code>; K and DEF on team</td><td><code>tools/export_lateround.py</code></td><td class="num">per capture</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>lateround_ros.json</code>: rest-of-season ranks, read by <code>waivers</code> rather than by start/sit</td><td><code>sleeper_id</code></td><td><code>tools/export_lateround_ros.py</code></td><td class="num">per capture</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>fantasypros_ros.json</code>: FantasyPros ROS consensus ranks and expert range, read by <code>trades</code>; ordinal, never scored</td><td><code>sleeper_id</code> via the crosswalk, which now carries <code>fp_id</code></td><td><code>tools/export_fantasypros_ros.py</code></td><td class="num">weekly</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--dy)"></span>Dynasty</td><td><code>lateround_dynasty.json</code>: LateRound's dynasty superflex ranks, two boards (<code>sf</code>, <code>sf_tep</code>), plus the page's own date; read by <code>trades</code></td><td><code>sleeper_id</code></td><td><code>tools/export_lateround_dynasty.py</code></td><td class="num">per capture · warns at 21 d page age</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>redraft_values.json</code>: FantasyCalc redraft trade values per league shape. A price, never points</td><td><code>sleeper_id</code> (FantasyCalc's own)</td><td><code>tools/export_redraft_values.py</code></td><td class="num">weekly</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>waiver_buzz.json</code>: Sleeper trending adds + news RSS + the week's five waiver columns (FantasyPros, SI, DynastyNerds, CBS, Yahoo), fetched by <code>tools/capture_waiver_columns.py</code> in <code>weekly.sh</code>. Popularity, never scored</td><td><code>sleeper_id</code>, resolved against the FULL Sleeper universe — <b>not</b> the crosswalk, which is the DK pool and misses the wire</td><td><code>tools/export_waiver_buzz.py</code></td><td class="num">72 h</td></tr>
-        <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>season_stats.json</code>: nflverse stat lines per player per completed week, in Sleeper's stat keys with the per-game yardage bonuses resolved; unscored. <code>waivers</code> scores them as ROS once a player has 3 games, else ROS stays the preseason <code>stat_lines.json</code> number and prints with a <code>p</code>. The props export reads it too, so DFS's <code>season</code> fallback is the same real rate (DK scoring, 3+ games; <code>season_basis</code> on each record). Run in <code>weekly.sh</code></td><td><code>sleeper_id</code> via the crosswalk (<code>gsis_id</code>)</td><td><code>tools/export_season_stats.py</code></td><td class="num">weekly</td></tr>
+        <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>season_stats.json</code>: nflverse stat lines per player per completed week, in Sleeper's stat keys with the per-game yardage bonuses resolved; unscored. <code>waivers</code> scores them as ROS once a player has 3 games, else ROS stays the preseason <code>stat_lines.json</code> number and prints with a <code>p</code>. <code>startsit</code> uses the average (3+ games) when neither the market nor Sleeper's week has the player. The props export reads it too, so DFS's <code>season</code> fallback is the same real rate (DK scoring, 3+ games; <code>season_basis</code> on each record). Run in <code>weekly.sh</code></td><td><code>sleeper_id</code> via the crosswalk (<code>gsis_id</code>)</td><td><code>tools/export_season_stats.py</code></td><td class="num">weekly</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--bb)"></span>Best Ball</td><td>News bundle for <code>/news</code></td><td>—</td><td><code>tools/news-push.sh</code> → <code>/api/news/upload</code></td><td class="num">off in-season</td></tr>
         <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections → <span class="dot" style="--c:var(--bb)"></span>Best Ball</td><td><code>dk_scores.json</code>: DK points per pool player per completed week, read by the standings capture</td><td><code>dk_player_id</code></td><td><code>tools/export_dk_scores.py</code>, in <code>weekly-xfp.sh</code></td><td class="num">weekly</td></tr>
         <tr><td><span class="dot" style="--c:var(--bb)"></span>Mac → <span class="dot" style="--c:var(--bb)"></span>Render</td><td>Weekly best-ball standings</td><td>DK <code>playerId</code></td><td><code>tools/capture-standings.sh</code> → <code>/api/season/upload</code></td><td class="num">weekly</td></tr>
@@ -1378,7 +1423,7 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
           <tr><td><code>sd</code></td><td>Position-level spread × <code>ppg</code>. Not measured weekly variance.</td><td><code>projections/pipeline/core/metrics.py</code></td></tr>
           <tr><td><code>ceiling</code> (best ball)</td><td><code>ppg + 1.28·sd</code></td><td><code>best-ball-draft/static/recommender-v2.js</code></td></tr>
           <tr><td>Value over replacement (Sleeper)</td><td>The league's own scoring applied to stat lines, minus the replacement starter</td><td><code>sleeper/leagues/scoring.py</code>, <code>board.py</code></td></tr>
-          <tr><td><b>This week's</b> points</td><td>DK per-game props only; a home-made weekly model lost to “season average”</td><td><code>projections/tools/export_props.py</code></td></tr>
+          <tr><td><b>This week's</b> points</td><td>DK per-game props. With no price: Sleeper's projection for the week, then this season's average (start/sit: then preseason), each labelled. A home-made weekly model lost to “season average”</td><td><code>projections/tools/export_props.py</code></td></tr>
           <tr><td>Yardage from a ladder</td><td>The area under DK's milestone curve, with a MEASURED hold removed per market: 23% receiving/rushing/receptions, 6% passing yards, 36% passing TDs (was a flat 6%). The rungs themselves are archived in the export for a re-fit</td><td><code>projections/analysis/sources/dkprops_weekly.py</code></td></tr>
           <tr><td>Interceptions &amp; yardage bonuses</td><td><code>exp_int</code> = 2.944 per 1,000 expected passing yards (a model; DK posts no market). P(300+)/P(100+) off the ladders, a lognormal where they stop short. DFS and Sleeper start/sit score the interceptions (Sleeper at each league's own <code>pass_int</code>); the bonus stays a step on the mean until the yards stop reading high</td><td><code>projections/pipeline/bonus.py</code></td></tr>
           <tr><td>Expected touchdowns</td><td><code>exp_td = p·(1 + 0.512p)</code>, fitted on 2024 and checked on 2025</td><td><code>projections/pipeline/td.py</code></td></tr>
@@ -1410,7 +1455,7 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
     <header class="dhead">
       <span class="eyebrow">~/Library/LaunchAgents · Central time</span>
       <h1>What runs by itself</h1>
-      <p class="lede">Two kinds: ten launchd jobs on the Mac, and the Claude tasks below them. The launchd jobs are launchd rather than cron, because cron silently skips a run while the Mac sleeps and launchd fires at the next wake. <b>In season only five do anything</b>: the Tuesday standings and xFP, the news archive, and the two DFS jobs. The nightly refresh is disabled and the news and market report are unloaded until next preseason (re-load with <code>launchctl load ~/Library/LaunchAgents/&lt;job&gt;.plist</code>); auto-queue is loaded but past its deadline. Checked with <code>launchctl print</code> on 22 Sep 2026. What you run by hand each day is on <a href="#week">Your week</a>. Nothing on this list changes what the recommender scores with; publishing the payload is always done by hand.</p>
+      <p class="lede">Two kinds: ten launchd jobs on the Mac, and the Claude tasks below them. The launchd jobs are launchd rather than cron, because cron silently skips a run while the Mac sleeps and launchd fires at the next wake. <b>Only two run now</b>: the Tuesday xFP and the news archive. The best-ball standings and the two DFS jobs run in season too, but are paused since 17 Dec while the DraftKings pause lasts. Neither stops with the fantasy season. The nightly refresh is disabled and the news and market report are unloaded until next preseason (re-load with <code>launchctl load ~/Library/LaunchAgents/&lt;job&gt;.plist</code>); auto-queue is unloaded too. Checked with <code>launchctl list</code> on 26 Dec 2026. What you run by hand each day is on <a href="#week">Your week</a>. Nothing on this list changes what the recommender scores with; publishing the payload is always done by hand.</p>
     </header>
     <div class="tbl frame"><table class="week">
       <thead><tr><th>Job</th><th>What it does</th><th class="d">Sun</th><th class="d">Mon</th><th class="d">Tue</th><th class="d">Wed</th><th class="d">Thu</th><th class="d">Fri</th><th class="d">Sat</th><th>Writes outside the Mac?</th></tr></thead>
@@ -1421,10 +1466,10 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
         <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.newsarchive</td><td class="what">Poll RotoWire, CBS and Yahoo into <code>projections/data/news.db</code>, tagged to players and teams, all season and never pruned. Feeds HQ's News tab and a later news-vs-role-changes test. Added 7 Dec 2026.</td><td class="span" colspan="7">every 3 hours</td><td><span class="pill ok">no</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.newspush</td><td class="what">Push the news bundle to <code>/news</code> on Render</td><td class="span" colspan="7"><span class="pill mute">unloaded</span> · retired in-season, as planned; was every 3 hours</td><td><span class="pill warn">/news only</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--pj)"></span>com.bba.weeklyxfp</td><td class="what">Refresh nflverse and <code>games.csv</code>, find the week that just finished (every game final, not a calendar guess — and the schedule is refetched, or a stale copy reads Monday night as unplayed and the week is skipped), score actual-vs-expected FP + team pass rate/red-zone rate/target-share into <code>store.db</code>; export DK points per player (<code>dk_scores.json</code>) for <code>/season</code>. The standings capture runs after it, at 08:30.</td><td class="d off">·</td><td class="d off">·</td><td class="d">08:00</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill ok">no</span></td></tr>
-        <tr><td class="job"><span class="dot" style="--c:var(--bb)"></span>com.bba.standings</td><td class="what">Capture every best-ball entry's standing from DK, push to <code>/season</code>. After weekly xFP, because it reads that job's <code>dk_scores.json</code>; Wednesday is the retry. <b>Paused 17 Dec</b>: DraftKings' security layer 403s this Mac's scripted requests since 15 Dec; re-enable with <code>launchctl enable gui/$UID/com.bba.standings</code> then bootstrap the plist, once one test is clear.</td><td class="span" colspan="7"><span class="pill mute">paused</span> · was Tue &amp; Wed 08:30</td><td><span class="pill warn">/season only</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--bb)"></span>com.bba.standings</td><td class="what">Capture every best-ball entry's standing from DK, push to <code>/season</code>. After weekly xFP, because it reads that job's <code>dk_scores.json</code>; Wednesday is the retry. <b>Paused 17 Dec</b>: DraftKings' security layer refused this Mac's scripts from 15 Dec, and only part of it answers again since 24 Dec; you decide when this job goes back (<code>dfs/docs/STATUS.md</code>, 2026-12-17). Then re-enable with <code>launchctl enable gui/$UID/com.bba.standings</code> and bootstrap the plist.</td><td class="span" colspan="7"><span class="pill mute">paused</span> · was Tue &amp; Wed 08:30</td><td><span class="pill warn">/season only</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--bb)"></span>com.bba.autoqueue</td><td class="what">Keep live DK draft queues stocked. Unloaded and disabled 15 Dec (its 7 Sep deadline had long passed). Next draft season: <code>launchctl enable gui/$UID/com.bba.autoqueue</code>, then bootstrap the plist with a new <code>--deadline</code>.</td><td class="span" colspan="7">off (was every 5 minutes)</td><td><span class="pill bad">your DK queues</span></td></tr>
-        <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span>com.dfs.sunday</td><td class="what">Export this week's props, check them, commit and push the dfs repo; snapshot the lobby's contests for the replay. Commits the snapshot's one path and rebases only when origin moved (6 Oct: both 4 Oct runs committed and <b>neither pushed</b>, and a hand dry run overwrote the log that said why). <b>Paused 17 Dec</b>: DraftKings' security layer 403s this Mac's scripted requests since 15 Dec; re-enable with <code>launchctl enable gui/$UID/com.dfs.sunday</code> then bootstrap the plist, once one test is clear.</td><td class="span" colspan="7"><span class="pill mute">paused</span> · was Sun 08:30 &amp; 10:45</td><td><span class="pill warn">git push</span></td></tr>
-        <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span>com.dfs.monday</td><td class="what">Import measured ownership, the field and your entries from finished contests, plus the other contests on those slates (replay); grade Sunday's ownership estimate per player and on a 1-in-40 sample of the field's lineups, and each showdown's captain estimate; refresh the season record; paper-trade the slate (150 pre-lock lineups, replayed at 1–150 entries: <code>replay --volume</code>) and every showdown with archived props (<code>--showdown</code>); grade the point projections of every new game against what players scored (<code>accuracy</code>); score five lineups at $1 against two at $2–5 on every showdown with a field (<code>tools/entry_count.py</code>) and each game-script captain rule on every showdown since 2026-11-03 and the favourite RB + DST script since 2026-11-10 (<code>tools/script_captains.py</code>); write the weekly scorecard (<code>data/scorecard.html</code>: every rule's threshold against its current reading), which a session publishes; last, back up <code>ownership.db</code> (<code>cli.py backup</code>: 8 rotated gzipped copies, ~13MB each, <b>on this disk only</b> until iCloud has room). <b>Paused 17 Dec</b>: DraftKings' security layer 403s this Mac's scripted requests since 15 Dec; re-enable with <code>launchctl enable gui/$UID/com.dfs.monday</code> then bootstrap the plist, once one test is clear.</td><td class="span" colspan="7"><span class="pill mute">paused</span> · was Mon &amp; Tue 09:00</td><td><span class="pill ok">no</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span>com.dfs.sunday</td><td class="what">Export this week's props, check them, commit and push the dfs repo; snapshot the lobby's contests for the replay. Commits the snapshot's one path and rebases only when origin moved (6 Oct: both 4 Oct runs committed and <b>neither pushed</b>, and a hand dry run overwrote the log that said why). <b>Paused 17 Dec</b>: DraftKings' security layer refused this Mac's scripts from 15 Dec, and only part of it answers again since 24 Dec; you decide when this job goes back (<code>dfs/docs/STATUS.md</code>, 2026-12-17). Then re-enable with <code>launchctl enable gui/$UID/com.dfs.sunday</code> and bootstrap the plist.</td><td class="span" colspan="7"><span class="pill mute">paused</span> · was Sun 08:30 &amp; 10:45</td><td><span class="pill warn">git push</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span>com.dfs.monday</td><td class="what">Import measured ownership, the field and your entries from finished contests, plus the other contests on those slates (replay); grade Sunday's ownership estimate per player and on a 1-in-40 sample of the field's lineups, and each showdown's captain estimate; refresh the season record; paper-trade the slate (150 pre-lock lineups, replayed at 1–150 entries: <code>replay --volume</code>) and every showdown with archived props (<code>--showdown</code>); grade the point projections of every new game against what players scored (<code>accuracy</code>); score five lineups at $1 against two at $2–5 on every showdown with a field (<code>tools/entry_count.py</code>) and each game-script captain rule on every showdown since 2026-11-03 and the favourite RB + DST script since 2026-11-10 (<code>tools/script_captains.py</code>); write the weekly scorecard (<code>data/scorecard.html</code>: every rule's threshold against its current reading), which a session publishes; last, back up <code>ownership.db</code> (<code>cli.py backup</code>: 8 rotated gzipped copies, ~13MB each, <b>on this disk only</b>). <b>Paused 17 Dec</b>: DraftKings' security layer refused this Mac's scripts from 15 Dec, and only part of it answers again since 24 Dec; you decide when this job goes back (<code>dfs/docs/STATUS.md</code>, 2026-12-17). Then re-enable with <code>launchctl enable gui/$UID/com.dfs.monday</code> and bootstrap the plist.</td><td class="span" colspan="7"><span class="pill mute">paused</span> · was Mon &amp; Tue 09:00</td><td><span class="pill ok">no</span></td></tr>
       </tbody>
     </table></div>
     <h2 style="margin-top:34px">Claude tasks</h2>
@@ -1432,12 +1477,14 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
     <div class="tbl frame"><table class="week">
       <thead><tr><th>Task</th><th>What it does</th><th class="d">Sun</th><th class="d">Mon</th><th class="d">Tue</th><th class="d">Wed</th><th class="d">Thu</th><th class="d">Fri</th><th class="d">Sat</th><th>Writes outside the Mac?</th></tr></thead>
       <tbody>
-        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-tuesday-waivers-auto">fantasy-tuesday-waivers-auto</span></td><td class="what">Run <code>/tuesday</code> for the four leagues: LateRound recapture in your Chrome (never a password), claims first, waivers report; grade our own projections' week and ROS against LateRound. Reads Sleeper, never claims.</td><td class="d off">·</td><td class="d off">·</td><td class="d">14:00</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">Fantasy HQ</span></td></tr>
-        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-daily-startsit-auto-2">fantasy-daily-startsit-auto-2</span></td><td class="what">Re-run start/sit off fresh DK props (one scrape a run, because props expire after 24h), refresh HQ's This week, notify ONLY when a lineup should change.</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d">09:00</td><td class="d">09:00</td><td class="d">09:00</td><td class="d">09:00</td><td><span class="pill warn">Fantasy HQ</span></td></tr>
-        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-sunday-startsit-auto-2">fantasy-sunday-startsit-auto-2</span></td><td class="what">Run <code>/startsit</code> after the 10:45 props export: per-league tables, HQ's This week, archive and grade the report (<code>evals/startsit</code>); snapshot our own projections for Tuesday's grade. Reads Sleeper, never sets a lineup.</td><td class="d">10:50</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">Fantasy HQ</span></td></tr>
-        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-prekickoff-pull">fantasy-prekickoff-pull</span></td><td class="what">Run <code>/prekickoff</code> before the noon window: recapture LateRound weekly, <code>weekly.sh</code> (props, sync), then snapshot our own projections (fresh Sleeper statuses) for Tuesday's grade. Never touches a lineup.</td><td class="d">11:30</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill ok">no</span></td></tr>
-        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-outcome-check-2">fantasy-outcome-check-2</span></td><td class="what">Check the OUTCOMES, not the reports: every live league's lineup as set in Sleeper (no empty, bye or Out starter), prod's playoff odds newer than the last refresh, HQ's This week newer than its last refresh. <code>/outcome</code> &rarr; <code>sleeper/tools/outcome_check.py</code>. Read-only; notifies ONLY on red.</td><td class="d">11:30</td><td class="d off">·</td><td class="d">11:30</td><td class="d off">·</td><td class="d">11:30</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">phone, on red only</span></td></tr>
-        <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span><span data-task="dfs-showdown-prelock">dfs-showdown-prelock</span></td><td class="what">Find tonight's showdown, rebuild the five $1 game-script lineups on fresh odds, check DK statuses, refresh HQ's DFS tab, say what changed. Never enters a contest: you upload.</td><td class="d">18:25</td><td class="d">18:25</td><td class="d off">·</td><td class="d off">·</td><td class="d">18:25</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">Fantasy HQ</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-tuesday-waivers-auto">fantasy-tuesday-waivers-auto</span></td><td class="what">Run <code>/tuesday</code> for the four leagues: LateRound recapture in your Chrome (never a password), claims first, waivers report; grade our own projections' week and ROS against LateRound. Reads Sleeper, never claims. <b>Pauses 5 Jan 2027.</b></td><td class="d off">·</td><td class="d off">·</td><td class="d">14:00</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">Fantasy HQ</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-daily-startsit-auto-2">fantasy-daily-startsit-auto-2</span></td><td class="what">Re-run start/sit off a fresh props capture, or Sleeper's projections without one, refresh HQ's This week, notify ONLY when a lineup should change. <b>Pauses 5 Jan 2027.</b></td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d">09:00</td><td class="d off">·</td><td class="d">09:00</td><td><span class="pill warn">Fantasy HQ</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-sunday-startsit-auto-2">fantasy-sunday-startsit-auto-2</span></td><td class="what">Pull props once if none under 6 h old are here, then run <code>/startsit</code> (old props are ignored): per-league tables, HQ's This week, archive and grade the report (<code>evals/startsit</code>); snapshot our own projections for Tuesday's grade. Reads Sleeper, never sets a lineup. <b>Pauses 5 Jan 2027.</b></td><td class="d">10:50</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">Fantasy HQ</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-prekickoff-pull">fantasy-prekickoff-pull</span></td><td class="what">Run <code>/prekickoff</code> before the noon window: recapture LateRound weekly, <code>weekly.sh</code> (props, sync), then snapshot our own projections (fresh Sleeper statuses) for Tuesday's grade. Never touches a lineup. <b>Pauses 5 Jan 2027.</b></td><td class="d">11:30</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill ok">no</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--rd)"></span><span data-task="fantasy-outcome-check-2">fantasy-outcome-check-2</span></td><td class="what">Check the OUTCOMES, not the reports: every live league's lineup as set in Sleeper (no empty, bye or Out starter), prod's playoff odds newer than the last refresh, HQ's This week newer than its last refresh. <code>/outcome</code> &rarr; <code>sleeper/tools/outcome_check.py</code>. Read-only; notifies ONLY on red. <b>Pauses 5 Jan 2027.</b></td><td class="d">11:30</td><td class="d off">·</td><td class="d">11:30</td><td class="d off">·</td><td class="d">11:30</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">phone, on red only</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span><span data-task="dfs-showdown-morning">dfs-showdown-morning</span></td><td class="what">Fetch tonight's salaries, contests and props once (<code>tools/dk_fetch.py</code>; your bookmarklets are the backup), build the lineups, say what to enter and where, refresh HQ's DFS tab. Steps: <code>dfs/docs/SHOWDOWN-DAY.md</code>. Never enters a contest: you upload.</td><td class="d">09:50</td><td class="d">09:50</td><td class="d off">·</td><td class="d off">·</td><td class="d">09:50</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">phone, Fantasy HQ</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span><span data-task="dfs-showdown-prelock">dfs-showdown-prelock</span></td><td class="what">Once both official inactives lists are in, ONE answer about the entered lineups: do nothing, or change these. Then a quiet build for the paper trades and the What-If page.</td><td class="d">17:45</td><td class="d">17:45</td><td class="d off">·</td><td class="d off">·</td><td class="d">17:45</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">phone, What-If page</span></td></tr>
+        <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span><span data-task="dfs-showdown-reminder">dfs-showdown-reminder</span></td><td class="what">One reminder, only if a change was not marked done.</td><td class="d">18:40</td><td class="d">18:40</td><td class="d off">·</td><td class="d off">·</td><td class="d">18:40</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">phone, only if needed</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span><span data-task="dfs-showdown-morning-after">dfs-showdown-morning-after</span></td><td class="what">After the 09:00 ownership import, grade every showdown not yet graded (postmortem, winners, hand swaps), log it, read the held-out captain rules, republish the scorecard.</td><td class="d off">·</td><td class="d">10:05</td><td class="d">10:05</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">scorecard Artifact</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--dfs)"></span><span data-task="dfs-lab">dfs-lab</span></td><td class="what">Test ONE showdown optimizer idea from <code>dfs/research/BACKLOG.md</code> held out (fit on the other games, or paper-traded forward), judged on ROI less the best payout and top-1% finishes per game. <code>/dfslab</code>. Proposes a passing change and ASKS; never changes a default unasked.</td><td class="d off">·</td><td class="d off">·</td><td class="d">13:00</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">phone, every run</span></td></tr>
         <tr><td class="job"><span class="dot" style="--c:var(--bb)"></span><span data-task="playoff-odds-refresh">playoff-odds-refresh</span></td><td class="what">Rebuild DK playoff best-ball odds and players from the latest results, publish to <code>/playoff</code>, check prod serves them.</td><td class="d">23:45</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill warn">/playoff on Render</span></td></tr>
@@ -1447,13 +1494,22 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
         <tr><td class="job"><span class="dot" style="--c:var(--accent)"></span><span data-task="fantasy-weekly-drift">fantasy-weekly-drift</span></td><td class="what">Run <code>tools/drift.py</code>: where the docs, this map and memory stopped describing the code, including this table against the tasks that are on. Read-only.</td><td class="d off">·</td><td class="d">10:30</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td class="d off">·</td><td><span class="pill ok">no</span></td></tr>
       </tbody>
     </table></div>
-    <p><b>One-offs, only when you ask:</b> <code>inactives-lineup-&lt;MMDD&gt;-&lt;window&gt;</code> follows <code>/inactives</code>. It checks the official inactives about 70 minutes before kickoff and swaps a confirmed-Out starter in NNCC and Justice League, in your Chrome. <code>sleeper/tools/lineup_guard.py</code> then proves every lineup is still full. These are the only tasks that change Sleeper, and they never add, drop or claim.</p>
+    <h3 style="margin-top:26px">One time only</h3>
+    <div class="tbl frame" style="margin-top:12px"><table>
+      <thead><tr><th>When</th><th>Task</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Thu 31 Dec 2026, 17:00</td><td><code>fantasy-prekickoff-thursday-w17</code></td><td><code>/prekickoff</code> before the first week 17 game (19:15), so the Thursday and Saturday games are saved in time for Tuesday's grade. Reads the props you capture with the bookmarklet; contacts DraftKings for nothing.</td></tr>
+        <tr><td>Tue 5 Jan 2027, 20:00</td><td><code>fantasy-season-end-pause</code></td><td>Pauses the five tasks marked above, after that afternoon's waivers run has graded week 17. Deletes nothing and touches no other task.</td></tr>
+        <tr><td>Sun 10 Jan 2027, 20:00</td><td><code>playoff-january-push-reminder</code></td><td>Reminds you to push the final-seeds playoff data before the 11–16 Jan drafts.</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:14px"><b>One-offs, only when you ask:</b> <code>inactives-lineup-&lt;MMDD&gt;-&lt;window&gt;</code> follows <code>/inactives</code>. It checks the official inactives about 70 minutes before kickoff and reports a confirmed-Out starter in NNCC and Justice League, with who could replace them. <code>sleeper/tools/lineup_guard.py</code> checks every slot is filled. No task changes Sleeper.</p>
     <div class="grid2">
       <div class="blk">
         <h2>Done by hand, on purpose</h2>
         <ul>
           <li><b>Publishing the payload</b> (<code>refresh-sources.sh --publish</code> or <code>/update-projections</code>). An automated publish once would have shipped a build against a stale cache.</li>
-          <li><b>Setting Sleeper lineups and making claims.</b> The start/sit tasks recommend; you set the lineup. The one exception is an inactives one-off you asked for, which swaps only a confirmed-Out starter.</li>
+          <li><b>Setting Sleeper lineups and making claims.</b> The start/sit tasks recommend; you set the lineup.</li>
           <li><b>Entering DFS contests.</b> Nothing enters a contest or uploads a lineup.</li>
         </ul>
       </div>
@@ -1485,13 +1541,13 @@ cd dfs         &amp;&amp; .venv/bin/python cli.py doctor</pre>
           <div class="tbl"><table>
             <thead><tr><th>Project</th><th>Health</th><th class="num">Tests</th></tr></thead>
             <tbody>
-              <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="projections">348</span></td></tr>
-              <tr><td><span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="sleeper">497</span></td></tr>
-              <tr><td><span class="dot" style="--c:var(--dfs)"></span>DFS</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="dfs">610</span></td></tr>
+              <tr><td><span class="dot" style="--c:var(--pj)"></span>Projections</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="projections">359</span></td></tr>
+              <tr><td><span class="dot" style="--c:var(--rd)"></span>Sleeper</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="sleeper">554</span></td></tr>
+              <tr><td><span class="dot" style="--c:var(--dfs)"></span>DFS</td><td><code>.venv/bin/python cli.py doctor</code></td><td class="num"><span data-tests="dfs">745</span></td></tr>
               <tr><td><span class="dot" style="--c:var(--bb)"></span>Best Ball</td><td><code>python3 tools/preflight.py</code> · <code>GET /api/freshness</code> · <code>/api/stores/status</code></td><td class="num">none, by design</td></tr>
             </tbody>
           </table></div>
-          <p>Test counts from <code>pytest --collect-only</code>, 21 Nov 2026. Every count on this map is tagged <code>data-tests</code>, so <code>tools/drift.py</code> checks it against the code. Run any suite with <code>.venv/bin/python -m pytest tests/ -q</code>.</p>
+          <p>Test counts from <code>pytest --collect-only</code>, 26 Dec 2026. Every count on this map is tagged <code>data-tests</code>, so <code>tools/drift.py</code> checks it against the code. Run any suite with <code>.venv/bin/python -m pytest tests/ -q</code>, except DFS: always use the command in <code>dfs/README.md</code>, “Tests”, which keeps DraftKings blocked.</p>
         </div>
         <div class="blk">
           <h2>What healthy looks like</h2>
@@ -1503,13 +1559,17 @@ leagues.db  leagues 4 · managers 47 · rosters 46</pre>
         </div>
         <div class="blk">
           <h2>The one file that can't be re-fetched</h2>
-          <p><code>dfs/data/ownership.db</code> (95MB, gitignored: it holds the season's fees, winnings and DK transactions) is the only store DraftKings won't refill. The Monday job backs it up last (<code>cli.py backup</code>: SQLite's online backup, integrity-checked, gzipped, 8 kept in <code>data/backups/</code>). DFS <code>doctor</code> is <b>RED</b> with no copy or the newest over 8 days, and <b>AMBER</b> when either DFS job's last scheduled run exited non-zero. <b>Every copy is still on this Mac</b>: iCloud was full on 6 Oct, and <code>data/backup-target.txt</code> adds an off-machine folder once it isn't (dfs README, "ownership.db backups").</p>
+          <p><code>dfs/data/ownership.db</code> (95MB, gitignored: it holds the season's fees, winnings and DK transactions) is the only store DraftKings won't refill. The Monday job backs it up last (<code>cli.py backup</code>: SQLite's online backup, integrity-checked, gzipped, 8 kept in <code>data/backups/</code>). DFS <code>doctor</code> is <b>RED</b> with no copy or the newest over 8 days, and <b>AMBER</b> when either DFS job's last scheduled run exited non-zero. That job has been paused since 17 Dec, so the newest automatic copy is from 15 Dec. Those copies are all on this Mac; <code>data/backup-target.txt</code> can add an off-machine folder (dfs README, "ownership.db backups").</p>
+          <p><b>One off-Mac backup exists, from 26 Dec 2026, and it does not repeat.</b> The six databases (draft, projections store, analysis, news, ownership, leagues) and the files found only on this Mac were copied to the Claude project's private files, under <code>backups/2026-12-26/</code>, with a <code>MANIFEST.txt</code> that says how to restore. The dfs code was pushed to its private GitHub repo the same day. Anything newer is on this Mac only.</p>
         </div>
       </div>
       <aside class="col">
         <div class="blk">
           <h2>Next season, change these</h2>
           <dl class="mods">
+            <dt>Claude app, Scheduled</dt><dd>Turn the five Sleeper tasks back on (paused 5 Jan 2027).</dd>
+            <dt>best-ball-draft, 1 Mar</dt><dd>The 2027 tool goes live on your yes; byes and weeks 15–17 matchups fill in when the NFL schedule comes out in May.</dd>
+            <dt>sleeper needs · gaps · trades</dt><dd>Move off LateRound's files before going without it.</dd>
             <dt>sleeper/config.json</dt><dd><code>season</code>, then <code>cli.py link</code>. Redraft league ids change; dynasty ids don't.</dd>
             <dt>projections/analysis/trending.py</dt><dd><code>SEASON</code></dd>
             <dt>projections/analysis/build.py</dt><dd>Sleeper URL season; <code>PBP_SEASON</code> (always one behind)</dd>
