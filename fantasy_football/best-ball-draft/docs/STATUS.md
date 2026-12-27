@@ -25,6 +25,23 @@ The user asked for a security pass. The rule and how to check it: `CLAUDE.md`, "
 
 ---
 
+## 2026-12-27: playoff — the ▲ stack pick is shown first
+
+The user: "Shouldn't we put that stack pick up top if we think it's the best pick?"
+
+- The ▲ row leads the table, the early list and the "Take ..." line (`stackFirst`,
+  `static/recommender-playoff.js`). The order of the rest is unchanged.
+- "Queue ▲ stack first" is now on by default, so DK's autopick takes the row shown first.
+  A browser where it was switched off by hand stays off.
+- In the Play-Action and Millionaire only, ▲ also leans toward a stack in each conference
+  (`BOTH_LEAN` 0.10, presets with `bothConf`; the user's choice, PLAYOFF_LAB row 50): winnings
+  +13% and +22% over the plain lean, round 1 -2.8 points. Simulated only.
+- "vs top" is now "vs best": still a share of the row with the best chance to reach the final,
+  which may be the second row.
+- ● no reach is judged against the row shown first, so it is gone when ▲ is not a reach.
+- Evidence, real prize tables and a full-size field: winnings up in all four contests tested,
+  +4% (Fair Catch) to +33% (Millionaire); P(final) 2.95% to 2.84%. Simulated only.
+
 ## 2026-12-26: playoff — a faster table, players ruled out valued lower, a "no reach" marker
 
 After draft 199228933 ("it kept suggesting reaches"), on the user's yes:

@@ -627,7 +627,8 @@
 
   /* The stacking lean (PLAYOFF_LAB row 40; the user, 2026-12-24: "add it as a marker").
    * The row with the best value x (1 + STACK_LEAN x teammates already mine), or null when
-   * that is the top row anyway. A MARKER only: nothing here re-ranks. 0.05 since
+   * that is the top row anyway. It re-ranks nothing itself: the page shows this row first
+   * (stackFirst; the user, 2026-12-27), ahead of the rows by P(final). 0.05 since
    * 2026-12-26 (row 48), was 0.10: the "no cost in P(final)" claim behind 0.10 came from
    * 3-4 completions a pick, an unsettled table. At 16, on DK's 2026-12-23 ADP, taking it
    * every pick against the top row (300 drafts, assumed prize tables, 733-team final):
@@ -666,19 +667,25 @@
     return best === top ? null : { r: best, held: held(best), both: both(best) > 0 };
   }
 
+  /* The order the page shows and queues: the ▲ row first, the rest as they were. A new
+   * array; results stays in recommend()'s order. lean: stackLean's answer, or null. */
+  function stackFirst(results, lean) {
+    return lean ? [lean.r, ...results.filter(r => r !== lean.r)] : results;
+  }
+
   /* The best row that is not a reach: at most REACH_MAX picks ahead of his ADP. Null when
    * that is the top row anyway, or when every row is a reach (the user, 2026-12-26, after
    * draft 199228933: "it kept suggesting reaches"). A MARKER only: nothing re-ranks,
    * because drafting this way was no better. PLAYOFF_LAB row 49: on 44 new rooms P(final)
    * 3.23% against 3.28% for the top row, round 1 45.9% against 49.0%. REACH_MAX is one
-   * round of a 6-seat room, a judgement. results: recommend()'s rows, best first. */
+   * round of a 6-seat room, a judgement. results: the rows in the order shown (stackFirst). */
   const REACH_MAX = 6;
   function noReach(results, adp, pick) {
     const r = results.find(x => adp[x.idx] > 0 && adp[x.idx] - pick <= REACH_MAX);
     return r && r !== results[0] ? r : null;
   }
 
-  const api = { noReach, REACH_MAX, stackLean, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
+  const api = { noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -75,6 +75,14 @@ console.log(`field built in ${Date.now() - t0} ms (${field.boards} boards, ${fie
   check('both conferences: contests', on === 'dk-12,play-action', on);
 }
 
+// ── 0a2. the order shown: ▲ first, the rest as they were, results untouched ───
+{
+  const res = [{ idx: 0 }, { idx: 1 }, { idx: 2 }];
+  const ids = a => a.map(r => r.idx).join('');
+  const got = [ids(Rec.stackFirst(res, { r: res[2] })), ids(Rec.stackFirst(res, { r: { idx: 9 } })), ids(Rec.stackFirst(res, null)), ids(res)];
+  check('stack pick shown first', got.join() === '201,9012,012,012', `third row, a row below the cut, none, results after: ${got.join()}`);
+}
+
 // ── 0b. the no-reach marker (Rec.noReach) never moves the order ──────────────
 {
   const res = [{ idx: 0 }, { idx: 1 }, { idx: 2 }];

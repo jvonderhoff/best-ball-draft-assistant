@@ -161,8 +161,8 @@ python3 tools/preflight.py --playoff
      player's chance to still be there. On your turn that list stays, less anyone taken,
      until the real table replaces it. With *Auto-queue* on, it is also ready for DK's
      queue the moment your clock starts.
-   - **Queue ▲ stack first** (off by default): when a row carries the ▲ stack marker, he
-     goes ahead of the top picks in DK's queue. Off, autopick takes the top pick.
+   - **Queue ▲ stack first** (on by default since 2026-12-27): DK's queue follows the page,
+     ▲ stack pick first. Off, autopick takes the pick with the best chance to reach the final.
 5. Read the bar before trusting a row:
    - **seeds** must be final
    - **ADP** must be DK, not SYNTHETIC
@@ -173,7 +173,9 @@ python3 tools/preflight.py --playoff
    rest: the draft group and *Load DK pool*, Avoid teams, the bookmark link, the Teams table and the In / G / Rd 1 / Rd 2 / EV columns. The browser
    remembers which view you left open. On a phone, My roster comes right after the picks.
 7. How to read a row (simple view):
-   - The **top row is the pick**. **≈** marks rows within 25% of the top's value: the
+   - The **top row is the pick**: the **▲ stack** pick when there is one (since 2026-12-27),
+     else the best chance to reach the final. The other rows are in order of that chance.
+     **≈** marks rows within 25% of the best row's value: the
      simulator cannot tell them apart (PLAYOFF_DESIGN §10), so any of them is a fair
      pick. **◆ vary** marks the tied row your finished entries use least; take it to
      keep entries from looking alike.
@@ -219,8 +221,8 @@ python3 tools/preflight.py --playoff
    clicked from the chips beside it. The chips are teams with 40%+ playoff odds, the ones
    your finished entries use least first (with how many entries use each), so a portfolio
    spreads across stacks. Each team's best 3 available players are scored however deep
-   they sit, in a **Build around** table under the picks: **vs top** is his value as a
-   share of the top pick's (100% costs nothing; under 60% is orange), and **Next** says
+   they sit, in a **Build around** table under the picks: **vs best** is his value as a
+   share of the best row's (100% costs nothing; under 60% is orange), and **Next** says
    whether waiting loses him. Reach when Next is low and you want the stack; wait when
    it is high. It changes what is shown, never the ranking (a forced roster rule cost
    P(final) when measured). Kept per browser tab, like Avoid teams.

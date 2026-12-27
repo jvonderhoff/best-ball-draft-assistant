@@ -146,7 +146,7 @@
     <button id="connectBtn">Follow live draft</button>
     <label title="Starts following by itself, seconds after you click the BBA bookmark in a DK draft room, one draft after another."><input type="checkbox" id="autoFollow" checked> Auto-follow</label>
     <label title="While you follow a live draft, the BBA bookmark on the DK tab puts the top rows at the front of your DK queue, so autopick takes the tool's pick if you step away. Needs this page and the bookmark both running."><input type="checkbox" id="autoQueue" checked> Auto-queue top pick</label>
-    <label title="Off: autopick takes the page's top pick. On: when a row carries the ▲ stack marker, that player goes first in your DK queue and the top picks follow. The marker's gain showed up in simulated contests only."><input type="checkbox" id="queueStack"> Queue ▲ stack first</label>
+    <label title="On: your DK queue follows the page, with the ▲ stack pick first when there is one. Off: autopick takes the pick with the best chance to reach the final instead. The stack pick's gain showed up in simulated contests only."><input type="checkbox" id="queueStack" checked> Queue ▲ stack first</label>
     <label class="full">Draft group <input id="dgId" class="num" placeholder="for ADP"></label>
     <button id="poolBtn" class="full">Load DK pool</button>
     <label>My seat <select id="mySeat"></select></label>
@@ -638,20 +638,28 @@ function earlyRows(pick) {
   const P = S.ctx.players, taken = new Set(S.picks.map(p => p.idx));
   const rows = e.out.results.filter(r => !taken.has(r.idx) && teamOdds(P[r.idx].team).make > 0);
   if (!rows.length) return null;
-  return { rows, key: e.out.key, m: e.out.m, left: e.left, lean: PlayoffRec.stackLean(rows, e.out.key, P, myTeamCounts()),
-    calm: PlayoffRec.noReach(rows, S.adp, pick) };
+  const lean = PlayoffRec.stackLean(rows, e.out.key, P, myTeamCounts(), leanConf());
+  return { rows, key: e.out.key, m: e.out.m, left: e.left, lean,
+    calm: PlayoffRec.noReach(PlayoffRec.stackFirst(rows, lean), S.adp, pick) };
+}
+// The both-conferences lean (PLAYOFF_LAB row 50) runs only in the contests it won in.
+const leanConf = () => (format().bothConf ? S.ctx.conf : undefined);
+// Why the ▲ row: a teammate of players I hold, or the smaller of my two conference stacks.
+function leanWhy(lean) {
+  const t = S.ctx.players[lean.r.idx].team, c = S.ctx.conf[t];
+  if (!lean.both) return `You hold ${lean.held} from ${t}`;
+  return lean.held ? `He grows your ${c} stack (you hold ${lean.held} from ${t})` : `He starts your ${c} side`;
 }
 function renderEarly(e, away) {
-  const P = S.ctx.players, mine = myTeamCounts(), top = e.rows[0];
-  const shown = e.rows.slice(0, EARLY_ROWS);
-  if (e.lean && !shown.includes(e.lean.r)) shown.push(e.lean.r);
+  const P = S.ctx.players, mine = myTeamCounts(), best = e.rows[0];
+  const shown = PlayoffRec.stackFirst(e.rows.slice(0, EARLY_ROWS), e.lean);
   if (e.calm && !shown.includes(e.calm)) shown.push(e.calm);
   const here = r => (away && e.left ? e.left[r.idx] : null);
   const body = shown.map(r => {
-    const p = P[r.idx], x = here(r), share = top[e.key] > 0 ? r[e.key] / top[e.key] : 0;
-    const lb = e.lean && e.lean.r === r ? ` <span class="lean" title="you hold ${e.lean.held} of his team">▲ stack</span>` : '';
+    const p = P[r.idx], x = here(r), share = best[e.key] > 0 ? r[e.key] / best[e.key] : 0;
+    const lb = e.lean && e.lean.r === r ? ` <span class="lean" title="${esc(leanWhy(e.lean))}">▲ stack</span>` : '';
     const cb = e.calm === r ? ' <span class="noreach" title="the best pick that is not a reach">● no reach</span>' : '';
-    return `<tr${r === top ? ' class="top"' : ''}><td>${posTag(p)}${esc(p.name)}${availTag(p)}${lb}${cb}</td><td>${teamChip(p.team, mine)}</td>
+    return `<tr${r === shown[0] ? ' class="top"' : ''}><td>${posTag(p)}${esc(p.name)}${availTag(p)}${lb}${cb}</td><td>${teamChip(p.team, mine)}</td>
       <td class="n">${S.adp[r.idx] ? S.adp[r.idx].toFixed(1) : '—'}</td>
       ${away ? `<td class="n${x === null ? '' : x < 0.25 ? ' bad' : x < 0.6 ? ' warn' : ''}">${x === null ? '—' : pct(x, 0)}</td>` : ''}
       <td class="n">${pct(share, 0)}</td></tr>`;
@@ -660,7 +668,7 @@ function renderEarly(e, away) {
     : '<b>Your pick.</b> This is the early list, updating now…';
   $('recs').innerHTML = `<div class="msg verdict">${head}</div>
     <table id="early"><tr><th>Player</th><th>Team</th><th class="n">ADP</th>${away ? '<th class="n" title="chance he is still there when your turn comes">Still there</th>' : ''}
-    <th class="n" title="his value as a share of the first row's">vs top</th></tr>${body}</table>
+    <th class="n" title="his value as a share of the best row's, the one with the highest chance to reach the final">vs best</th></tr>${body}</table>
     ${away ? `<div class="refine">${e.m} of ${REFINE_TO} simulated drafts. The list is worked out again on your turn.</div>` : ''}`;
 }
 
@@ -873,15 +881,16 @@ function avoided() {
  * lands first. Posted on my clock and, from startEarly, just before it; the server
  * serves the list only for the pick it was made for, so neither an early list nor a
  * stale one from the last turn reaches the queue at the wrong time.
- * "Queue ▲ stack first" (the user, 2026-12-23; off by default, because the lean is
- * unproven on real postseasons) puts the marked row ahead of the top rows. */
+ * "Queue ▲ stack first" puts the ▲ row ahead of the rest, as the page shows it. On by
+ * default since 2026-12-27, when the page began to show ▲ first; off, autopick takes the
+ * best row by P(final) instead. shown: rows by P(final), ▲ not moved yet. */
 const QUEUE_N = 5;
 function queueTop(shown, lean, pick = nextPick(), n = QUEUE_N) {
   S.requeue = () => { if (S.draftId && nextPick() <= pick) queueTop(shown, lean, pick, n); };
   if (!S.draftId || !$('autoQueue').checked || !shown.length) return;
   const P = S.ctx.players;
   const dk = new Map(((S.pool && S.pool.players) || []).map(p => [p.gsis_id, p.dk_id]));
-  const rows = lean && $('queueStack').checked ? [lean.r, ...shown.filter(r => r !== lean.r)] : shown;
+  const rows = PlayoffRec.stackFirst(shown, $('queueStack').checked ? lean : null);
   const players = rows.slice(0, n).map(r => {
     const p = P[r.idx];
     return { gsis_id: p.gsis_id, dk_id: dk.get(p.gsis_id) || null, name: p.name, team: p.team };
@@ -895,7 +904,7 @@ function queueTop(shown, lean, pick = nextPick(), n = QUEUE_N) {
 }
 $('autoQueue').checked = localStorage.getItem('bba_playoff_autoqueue') !== 'false';
 $('autoQueue').onchange = () => { localStorage.setItem('bba_playoff_autoqueue', String($('autoQueue').checked)); S.queueKey = null; if (S.requeue) S.requeue(); };
-$('queueStack').checked = localStorage.getItem('bba_playoff_queue_stack') === 'true';
+$('queueStack').checked = localStorage.getItem('bba_playoff_queue_stack') !== 'false';
 // Sent again at once: a settled table does not redraw, so waiting for one would miss this pick.
 $('queueStack').onchange = () => { localStorage.setItem('bba_playoff_queue_stack', String($('queueStack').checked)); if (S.requeue) S.requeue(); };
 
@@ -911,25 +920,25 @@ function renderRecs(out, f, ms, sv) {
   // spot for nothing. Display only: recommend()'s order and ≈ marks are untouched.
   const live = out.results.filter(r => teamOdds(P[r.idx].team).make > 0);
   const nDead = out.results.length - live.length;
-  const shown = live.slice(0, 12);
+  const byFinal = live.slice(0, 12);
   // ▲ stack (the user, 2026-12-24): the row a small lean toward teams I hold would take
-  // (PlayoffRec.stackLean, PLAYOFF_LAB rows 40, 48). Display only: the order and ≈ are
-  // untouched, and the auto-queue too unless "Queue ▲ stack first" is on. Always visible: added below the 12 when he ranks
-  // lower, and shown in the simple view even when it lists only the top pick.
-  const lean = PlayoffRec.stackLean(live, out.key, P, myTeams);
+  // (PlayoffRec.stackLean, PLAYOFF_LAB rows 40, 48, 50). Shown first since 2026-12-27 (the
+  // user: "shouldn't we put that stack pick up top if we think it's the best pick?"); the
+  // rest stay in recommend()'s order, and ≈ and "vs best" still measure from its first row.
+  const lean = PlayoffRec.stackLean(live, out.key, P, myTeams, leanConf());
   // ● no reach (the user, 2026-12-26): the best row at most REACH_MAX picks ahead of ADP,
-  // when the top row is a reach (PlayoffRec.noReach). Display only, like ▲; never queued.
-  const calm = PlayoffRec.noReach(live, S.adp, nextPick());
-  queueTop(shown, lean);
-  if (lean && !shown.includes(lean.r)) shown.push(lean.r);
+  // when the row shown first is a reach (PlayoffRec.noReach). Display only; never queued.
+  const calm = PlayoffRec.noReach(PlayoffRec.stackFirst(live, lean), S.adp, nextPick());
+  queueTop(byFinal, lean);
+  const shown = PlayoffRec.stackFirst(byFinal, lean);
   if (calm && !shown.includes(calm)) shown.push(calm);
   const vary = varyPick(shown);
   const nTie = shown.filter(r => r.tie).length;
-  // "vs top": the value the ≈ mark is computed on (markTies on out.key), as a share
-  // of the top row's -- the review's and Build around's number. Display only: the
+  // "vs best": the value the ≈ mark is computed on (markTies on out.key), as a share
+  // of recommend()'s first row -- the review's "vs top" and Build around's number. Display only: the
   // order and the ≈ marks are recommend()'s, untouched.
-  const top = out.results[0];
-  const share = r => top && top[out.key] > 0 ? r[out.key] / top[out.key] : 0;
+  const best = out.results[0];
+  const share = r => best && best[out.key] > 0 ? r[out.key] / best[out.key] : 0;
   const nextCell = i => {
     if (!sv) return '<td class="n">—</td>';
     const x = sv.left[i];
@@ -942,22 +951,23 @@ function renderRecs(out, f, ms, sv) {
   const SIMPLE_TIES = 6;
   const clear = nTie <= 1;
   let nt = 0;
-  const inSimple = shown.map((r, k) => clear ? k === 0 : (r.tie && nt++ < SIMPLE_TIES));
+  const inSimple = shown.map(r => clear ? r === live[0] : (r.tie && nt++ < SIMPLE_TIES));
   const nSimple = inSimple.filter(Boolean).length;
-  if (lean) inSimple[shown.indexOf(lean.r)] = true;
+  if (lean) inSimple[0] = true;
   if (calm) inSimple[shown.indexOf(calm)] = true;
+  const name = r => esc(P[r.idx].name);
   const verdict = !shown.length ? ''
+    : lean ? `<div class="msg simple-only verdict"><b>Take ${name(lean.r)} ▲.</b> ${esc(leanWhy(lean))}, and ${lean.both ? 'a stack in each conference' : 'stacks'} won more in simulated contests. ${name(live[0])} has the best chance to reach the final; ${name(lean.r)} is worth ${pct(share(lean.r), 0)} of him.</div>`
     : clear ? `<div class="msg simple-only verdict"><b>Take ${esc(P[shown[0].idx].name)}.</b> No other player is close.</div>`
     : `<div class="msg simple-only verdict"><b>${nSimple} about equal${nTie > nSimple ? ` (top ${nSimple} of ${nTie})` : ''}.</b> Their order is noise: any is a fair pick, so take one that fits your stacks.</div>`;
-  const leanLine = lean ? `<div class="msg simple-only"><b>▲ To stack, take ${esc(P[lean.r.idx].name)}.</b> You hold ${lean.held} from ${esc(P[lean.r.idx].team)}; he is worth ${pct(share(lean.r), 0)} of the top pick.</div>` : '';
-  const calmLine = calm ? `<div class="msg simple-only"><b>● To avoid a reach, take ${esc(P[calm.idx].name)}.</b> ${esc(P[top.idx].name)} usually goes ${Math.round(S.adp[top.idx] - nextPick())} picks from now; ${esc(P[calm.idx].name)} is worth ${pct(share(calm), 0)} of him.</div>` : '';
+  const calmLine = calm ? `<div class="msg simple-only"><b>● To avoid a reach, take ${esc(P[calm.idx].name)}.</b> ${name(shown[0])} usually goes ${Math.round(S.adp[shown[0].idx] - nextPick())} picks from now; ${calm === live[0] ? `${name(calm)} has the best chance to reach the final` : `${name(calm)} is worth ${pct(share(calm) / share(shown[0]), 0)} of him`}.</div>` : '';
   const rows = shown.map((r, k) => {
     const p = P[r.idx];
     const o = teamOdds(p.team);
-    const tie = r.tie ? '<span class="tie" title="Within the simulator\'s noise of the top pick">≈</span>' : '<span class="tie"></span>';
+    const tie = r.tie ? '<span class="tie" title="Within the simulator\'s noise of the best row">≈</span>' : '<span class="tie"></span>';
     const vb = vary && vary.r === r ? ` <span class="vary" title="${esc(vary.why)}">◆ vary</span>` : '';
-    const lb = lean && lean.r === r ? ` <span class="lean" title="you hold ${lean.held} of his team; worth ${pct(share(lean.r), 0)} of the top pick">▲ stack</span>` : '';
-    const cb = calm === r ? ` <span class="noreach" title="the best pick at most ${PlayoffRec.REACH_MAX} spots ahead of ADP; worth ${pct(share(r), 0)} of the top pick">● no reach</span>` : '';
+    const lb = lean && lean.r === r ? ` <span class="lean" title="${esc(leanWhy(lean))}; worth ${pct(share(lean.r), 0)} of the best row">▲ stack</span>` : '';
+    const cb = calm === r ? ` <span class="noreach" title="the best pick at most ${PlayoffRec.REACH_MAX} spots ahead of ADP; worth ${pct(share(r), 0)} of the best row">● no reach</span>` : '';
     const fill = fillsWk1(r.idx, wk);
     const nb = fill ? ` <span class="need" title="fills your empty wild-card-week ${fill} slot">wk1 ${fill}</span>` : '';
     return `<tr class="click${k === 0 ? ' top' : ''}${r.tie ? '' : ' notie'}${inSimple[k] ? '' : ' full'}" data-idx="${r.idx}">
@@ -967,13 +977,13 @@ function renderRecs(out, f, ms, sv) {
       <td class="n full${o.bye >= 0.3 ? ' warn' : ''}">${pct(o.bye, 0)}</td>${nextCell(r.idx)}
       <td class="n full${o.make < 0.5 ? ' bad' : ''}">${pct(o.make, 0)}</td><td class="n full">${o.games.toFixed(2)}</td>
       <td class="n full">${pct(r.pR[0])}</td><td class="n full">${pct(r.pR[1], 2)}</td><td class="n">${pct(r.pFinal, 2)}</td>
-      <td class="n${share(r) < 0.6 ? ' warn' : ''}" title="his value as a share of the top pick's: 100% costs nothing, 60% gives up 40% of it">${pct(share(r), 0)}</td>
+      <td class="n${share(r) < 0.6 ? ' warn' : ''}" title="his value as a share of the best row's, the one with the highest chance to reach the final: 100% costs nothing, 60% gives up 40% of it">${pct(share(r), 0)}</td>
       <td class="n full">${evMode ? '$' + r.ev.toFixed(2) : pct(r.pWin, 3)}</td></tr>`;
   }).join('');
   const steady = out.m >= REFINE_TO
     ? `Settled on ${out.m} simulated drafts.`
     : `Settling: ${out.m} of ${REFINE_TO} simulated drafts — the top rows can still move.`;
-  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}${leanLine}${calmLine}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
+  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}${calmLine}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
     <th class="n" title="P(he plays wild-card week): his team makes the playoffs without a bye, and he is playing">Wk1</th>
     <th class="n full" title="P(his team has a round-1 bye: zero in round 1)">Bye</th>
     <th class="n" title="P(he is still there at your next pick${sv ? ` (#${sv.next})` : ''}) if you pass now">Next</th>
@@ -981,17 +991,17 @@ function renderRecs(out, f, ms, sv) {
     <th class="n full" title="His team's expected playoff games">G</th>
     <th class="n full" title="P(win your round-1 pod)">Rd 1</th><th class="n full" title="P(win round 1 and 2)">Rd 2</th>
     <th class="n" title="P(reach the final)">Final</th>
-    <th class="n" title="his value as a share of the top pick's: 100% costs nothing, 60% gives up 40% of it">vs top</th><th class="n full">${evMode ? 'EV' : 'P(1st)'}</th></tr>${rows}</table>
+    <th class="n" title="his value as a share of the best row's, the one with the highest chance to reach the final: 100% costs nothing, 60% gives up 40% of it">vs best</th><th class="n full">${evMode ? 'EV' : 'P(1st)'}</th></tr>${rows}</table>
     <div class="msg simple-only">${shown.length > nSimple ? `Details shows all ${shown.length} rows. ` : ''}
     ${vary ? '<b>◆ vary</b> the tied pick your other entries use least. ' : ''}<b>Wk1</b> his chance to play wild-card week. <b>Next</b> his chance to still be there at your next pick${sv ? ` (#${sv.next})` : ''}.
-    <b>vs top</b> his value as a share of the top pick's: going off the top costs the gap.
+    <b>vs best</b> his value as a share of the row with the best chance to reach the final.
     Filled team chips are teams already on your roster.${nDead ? ` ${nDead} eliminated player${nDead > 1 ? 's' : ''} (0% to make the playoffs) hidden.` : ''}</div>${stackTable(out, nextCell, myTeams)}
     <div class="msg full">Each row assumes you take him now and ADP drafts every remaining pick, yours included.
     Same simulated postseasons for every row, so differences are paired.
     <b>Wk1</b>: his chance to play wild-card week. <b>In</b>, <b>Bye</b>, <b>G</b>: his team's chance to make the playoffs, to have a round-1 bye (zero in round 1), and its expected games.
-    ${nTie > 1 ? `<b>≈</b> ${nTie} rows within ${Math.round((1 - PlayoffRec.TIE_RATIO) * 100)}% of the top's value: inside the simulator's noise, so their order means little and any of them is a fair pick.`
-      : `No other row is within ${Math.round((1 - PlayoffRec.TIE_RATIO) * 100)}% of the top's value.`}
-    ${lean ? `<b>▲ stack</b>: the pick a ${Math.round(PlayoffRec.STACK_LEAN * 100)}%-per-teammate lean would take. It helped in simulated contests; real postseasons are too few to prove it. The order does not use it.` : ''}
+    ${nTie > 1 ? `<b>≈</b> ${nTie} rows within ${Math.round((1 - PlayoffRec.TIE_RATIO) * 100)}% of the best row's value: inside the simulator's noise, so their order means little and any of them is a fair pick.`
+      : `No other row is within ${Math.round((1 - PlayoffRec.TIE_RATIO) * 100)}% of the best row's value.`}
+    ${lean ? `<b>▲ stack</b>: the pick a ${Math.round(PlayoffRec.STACK_LEAN * 100)}%-per-teammate lean would take, shown first.${format().bothConf ? ` In this contest it also adds ${Math.round(PlayoffRec.BOTH_LEAN * 100)}% for growing the smaller of your AFC and NFC stacks, because only one team per conference reaches the Super Bowl.` : ''} It won more in simulated contests, for a slightly lower chance to reach the final; real postseasons are too few to prove it. The other rows are in order of value.` : ''}
     ${calm ? `<b>● no reach</b>: the best pick at most ${PlayoffRec.REACH_MAX} spots ahead of his ADP. It did not draft better teams than the top pick in simulated drafts, so take it if you prefer it.` : ''}
     ${vary ? `<b>◆ vary</b>: the tied pick your finished entries use least (${esc(vary.why)}); take it to keep entries from looking alike.` : ''}
     ${avoided().size ? `Avoiding ${esc([...avoided()].join(' '))}.` : ''}</div>`;
@@ -999,8 +1009,8 @@ function renderRecs(out, f, ms, sv) {
 }
 
 /* The Build around teams' players, with what taking each now costs against the
- * top pick ("vs top": his value as a share of the top's) and Next. A reach is
- * cheap when "vs top" is near 100%, and needed when Next is low. */
+ * best row ("vs best": his value as a share of its value) and Next. A reach is
+ * cheap when "vs best" is near 100%, and needed when Next is low. */
 function stackTable(out, nextCell, myTeams) {
   const st = stackTeams();
   if (!st.size) return '';
@@ -1015,8 +1025,8 @@ function stackTable(out, nextCell, myTeams) {
   }).join('');
   return `<div class="stackHead">Build around ${esc([...st].join(' '))}</div>
     <table><tr><th>Player</th><th>Team</th><th class="n">ADP</th><th class="n">Wk1</th><th class="n">Next</th>
-    <th class="n" title="his value as a share of the top pick's: 100% costs nothing, 60% gives up 40% of it">vs top</th></tr>${body}</table>
-    <div class="msg">Reaching costs the gap in <b>vs top</b>. If <b>Next</b> is high, wait: he will likely be there next time. If it is low and you want this stack in this entry, now is the time.</div>`;
+    <th class="n" title="his value as a share of the best row's, the one with the highest chance to reach the final: 100% costs nothing, 60% gives up 40% of it">vs best</th></tr>${body}</table>
+    <div class="msg">Reaching costs the gap in <b>vs best</b>. If <b>Next</b> is high, wait: he will likely be there next time. If it is low and you want this stack in this entry, now is the time.</div>`;
 }
 
 /* Among the rows tied with the top pick, the one my finished entries (this
