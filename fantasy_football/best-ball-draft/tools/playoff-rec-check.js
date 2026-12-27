@@ -63,6 +63,18 @@ console.log(`field built in ${Date.now() - t0} ms (${field.boards} boards, ${fie
     `none held, 92% with 1, 92% with 2, 80% with 4, 80% with 6, top is a teammate too: ${JSON.stringify(got)}`);
 }
 
+// ── 0a. the both-conferences lean: off without a conference map, and only in the big finals ──
+{
+  const P = [{ team: 'N1' }, { team: 'A1' }, { team: 'A2' }], conf = { N1: 'NFC', N2: 'NFC', A1: 'AFC', A2: 'AFC' };
+  const res = [{ idx: 0, pFinal: 1 }, { idx: 1, pFinal: 0.93 }, { idx: 2, pFinal: 0.92 }];
+  const pick = (mine, c) => { const x = Rec.stackLean(res, 'pFinal', P, mine, c); return x ? [x.r.idx, x.both] : null; };
+  const got = [pick({ N2: 1 }), pick({ N2: 1 }, conf), pick({}, conf), pick({ N2: 3, A2: 1 }, conf), pick({ N2: 2, A1: 2 }, conf), pick({ N2: 1, A1: 3 }, conf)];
+  check('both conferences', JSON.stringify(got) === '[null,[1,true],null,[2,true],[1,false],[1,false]]',
+    `no map, one NFC held, none held, NFC3 AFC1, 2 and 2, 1 and 3 (nothing here grows the smaller stack): ${JSON.stringify(got)}`);
+  const on = Object.keys(Rec.PRESETS).filter(k => Rec.PRESETS[k].bothConf).sort().join();
+  check('both conferences: contests', on === 'dk-12,play-action', on);
+}
+
 // ── 0b. the no-reach marker (Rec.noReach) never moves the order ──────────────
 {
   const res = [{ idx: 0 }, { idx: 1 }, { idx: 2 }];

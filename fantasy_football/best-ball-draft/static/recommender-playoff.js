@@ -45,9 +45,9 @@
     measured: 'real postseasons 2016-25, synthetic-ADP bots blind to byes. Drafting from mid-November, 180 drafts: round 1 won 29% vs 14% for ADP drafters. P(final) 3.1x (60 drafts) and 4.4x (120; 2.8x without the best season), but better in only 4 of 10 seasons each time: treat the final as a lottery',
   };
   const PRESETS = {
-    'dk-12': { ...BASE, label: '$5M Playoff Millionaire · $25 · final 1,089', finalSize: 1089 },
+    'dk-12': { ...BASE, label: '$5M Playoff Millionaire · $25 · final 1,089', finalSize: 1089, bothConf: true },
     'fair-catch': { ...BASE, label: '$50K Fair Catch · $12 single entry · final 22', finalSize: 22 },
-    'play-action': { ...BASE, label: '$400K Play-Action · $3 · final 733', finalSize: 733 },
+    'play-action': { ...BASE, label: '$400K Play-Action · $3 · final 733', finalSize: 733, bothConf: true },
     'nickel': { ...BASE, label: '$100K Nickel · $5 · final 110', finalSize: 110 },
   };
   // Roster caps for the bots, so a bot does not take a fifth QB. Judgement, not
@@ -633,18 +633,37 @@
    * every pick against the top row (300 drafts, assumed prize tables, 733-team final):
    * 0.05 winnings +12% (2.2 se), P(final) flat, round 1 -1.2 points; 0.10 +15%,
    * P(final) 2.52% -> 2.31%, round 1 -3.6. Real postseasons cannot settle it.
-   * results: recommend()'s rows, best first. mine: {team: players I hold}. */
-  const STACK_LEAN = 0.05;
-  function stackLean(results, key, players, mine) {
+   *
+   * A stack in EACH conference (the user, 2026-12-27; PLAYOFF_LAB row 50). P(final) stops
+   * at reaching the last week, so it cannot see that two stacks in one conference never
+   * both play in the Super Bowl. With conf set, a row also earns BOTH_LEAN for each player
+   * it adds to the smaller of my two biggest stacks, one per conference. Against the lean
+   * alone (284 rooms, 160 of them a fresh confirm; DK's real prizes, full field):
+   * Play-Action winnings +13% (2.5 se), Millionaire +22% (2.8 se), for round 1 -2.8 points
+   * and P(final) 2.54% -> 2.35%. Nickel +2% (0.8 se) and Fair Catch -3% (-1.6 se), so only
+   * presets with bothConf use it. 0.25 was worse in small finals.
+   * results: recommend()'s rows, best first. mine: {team: players I hold}.
+   * conf: {team: 'AFC' | 'NFC'} to use the both-conferences lean, else leave out. */
+  const STACK_LEAN = 0.05, BOTH_LEAN = 0.10;
+  function stackLean(results, key, players, mine, conf) {
     const top = results[0];
     if (!top || !(top[key] > 0)) return null;
     const held = r => mine[players[r.idx].team] || 0;
-    let best = top, bv = top[key] * (1 + STACK_LEAN * held(top));
+    const big = { AFC: 0, NFC: 0 };                      // my biggest stack in each conference
+    if (conf) for (const t in mine) big[conf[t]] = Math.max(big[conf[t]] || 0, mine[t]);
+    // Does taking r grow the smaller of the two? (0 or 1 player)
+    const both = r => {
+      if (!conf) return 0;
+      const c = conf[players[r.idx].team], after = { ...big, [c]: Math.max(big[c] || 0, held(r) + 1) };
+      return Math.min(after.AFC, after.NFC) - Math.min(big.AFC, big.NFC);
+    };
+    const worth = r => r[key] * (1 + STACK_LEAN * held(r) + BOTH_LEAN * both(r));
+    let best = top, bv = worth(top);
     for (const r of results) {
-      const v = r[key] * (1 + STACK_LEAN * held(r));
+      const v = worth(r);
       if (v > bv) { best = r; bv = v; }
     }
-    return best === top ? null : { r: best, held: held(best) };
+    return best === top ? null : { r: best, held: held(best), both: both(best) > 0 };
   }
 
   /* The best row that is not a reach: at most REACH_MAX picks ahead of his ADP. Null when
@@ -659,7 +678,7 @@
     return r && r !== results[0] ? r : null;
   }
 
-  const api = { noReach, REACH_MAX, stackLean, STACK_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
+  const api = { noReach, REACH_MAX, stackLean, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);
