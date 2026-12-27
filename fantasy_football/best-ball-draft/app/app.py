@@ -1671,7 +1671,7 @@ def playoff_push(draft_id):
     no key to send. What it can write is one in-memory board per contest id,
     capped in size, gone on restart -- nothing durable and nothing shared.
     """
-    from app import playoff
+    from app import battle
     from app.data.api_fetcher import _load_user_guid
     body = request.get_json(silent=True) or {}
     board = body.get('board')
@@ -1693,6 +1693,17 @@ def playoff_push(draft_id):
                       'username': 'jvonderhoff' if mine else '',
                       'draftable_id': str(e['draftable_id'])})
     dg = str(body.get('draft_group_id') or '')
+    # The bookmark is the same in a Battle Royale room; that board belongs to /battle and
+    # must not reach the playoff store (app/battle.py).
+    if battle.is_battle(len(board), body.get('contest')):
+        fee = body.get('entry_fee')
+        n, waiting = battle.push(str(draft_id), {
+            'picks': picks, 'my_position': my_position, 'draft_group_id': dg,
+            'contest': str(body.get('contest') or '')[:200] or None,
+            'entry_fee': fee if isinstance(fee, (int, float)) else None,
+            'received_at': time.time()}, body.get('pool'))
+        return jsonify({'ok': True, 'battle': True, 'picks': len(picks), 'my_position': my_position,
+                        'seat_known': bool(guid), 'pool_players': n, 'pool_pending': waiting})
     _playoff_pushed[str(draft_id)] = {
         'picks': picks, 'my_position': my_position, 'slots': len(board),
         'draft_group_id': dg, 'entry_id': str(body.get('entry_id') or ''),
@@ -1848,6 +1859,8 @@ def playoff_draftables(draft_group):
         slim.append({'draftableId': d['draftableId'], 'playerId': d.get('playerId'),
                      'position': d.get('position'), 'teamAbbreviation': team})
     _playoff_draftables[dg] = {'names': names, 'slim': slim, 'at': time.time()}
+    from app import battle
+    battle.named(dg, names, slim)
     pool_n = pool_saved = None
     if dg in _playoff_pool_pending:
         pool_n, pool_saved = _ingest_playoff_pool(dg, _playoff_pool_pending[dg])
@@ -2007,6 +2020,31 @@ def playoff_board(draft_id):
                     'names_needed': nameless and not dmap,
                     'pool_pending': bool(dg) and str(dg) in _playoff_pool_pending,
                     'updated_at': time.time()})
+
+
+# ── Battle Royale (app/battle.py) ─────────────────────────────────────────────
+
+@app.route('/battle')
+def battle_page():
+    return render_template('battle.html')
+
+
+@app.route('/api/battle/data', methods=['GET'])
+def battle_data():
+    """This week's players and games, with their age. `error` says why they are old."""
+    from app import battle
+    d = battle.load()
+    if not d:
+        return jsonify({'error': battle._data.get('error') or 'no players yet'}), 503
+    return jsonify({**d, 'adp': battle.last_adp(d['players'])})
+
+
+@app.route('/api/battle/live', methods=['GET'])
+def battle_live():
+    """The Battle Royale board the bookmark is sending, or null. From memory alone:
+    an open page asks every few seconds."""
+    from app import battle
+    return jsonify({'live': battle.live((battle._data['payload'] or {}).get('players') or [])})
 
 
 # ── Season standings ──────────────────────────────────────────────────────────

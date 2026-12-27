@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+{# Battle Royale: who to take. The picks are worked out in static/battle-engine.js, in a
+   worker so a 30-second clock never waits on a frozen page; players and the live board
+   come from app/battle.py. First built as a stand-alone test page (2026-12-26). #}
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Battle Royale — Best Ball Assistant</title>
+<script src="{{ asset('theme.js') }}"></script>
+<link rel="stylesheet" href="{{ asset('theme.css') }}">
+<style>
+:root{--ink:var(--text);--soft:var(--muted);--line:var(--border);--fill:var(--card);--cta:var(--accent);--ctaink:#0b0f14;--clock:#7d2f15}
+html[data-theme=light]{--ctaink:#fff}
+*{box-sizing:border-box;min-width:0}nav>*{flex:none}
+body{font-size:16px;line-height:1.45;overflow-x:clip}
+h1,h2,.big{font-weight:700;line-height:1.05;margin:0}
+h1{font-size:26px}h2{font-size:21px;margin-bottom:10px}
+p{margin:0}.soft{color:var(--soft)}small,.sm{font-size:14px}
+.band{padding:18px max(16px,calc(50vw - 560px))}
+main button,main input,header button,#clock button{font:inherit;color:inherit}
+main button,header button,#clock button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-weight:600}
+main button[aria-pressed=true],header button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main button.go{background:var(--cta);color:var(--ctaink);border-color:transparent}
+:focus-visible{outline:3px solid #3a86d6;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input{width:100%;height:46px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top{display:grid;gap:14px}
+.seats button{width:44px;padding:0}@media(max-width:679px){header .row{gap:6px}header button{padding:0 11px}.wait section:last-child{order:-1}}
+#clock{background:var(--clock);color:#fff;position:sticky;top:48px;z-index:3;padding-block:12px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+#clock .big{font-size:29px}#clock button{background:transparent;color:#fff;border-color:#ffffff80}
+.cols{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:680px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+li b{font-weight:600}li .sm{display:block;color:var(--soft)}
+li.best{background:var(--fill);border:2px solid var(--cta);border-radius:10px;padding:12px;margin-bottom:6px}
+li.best b{font-size:23px;line-height:1.1}
+.pos{display:grid;place-items:center;width:38px;height:28px;border-radius:6px;font-weight:600;font-size:14px;color:#1d1512}
+.QB{background:#f4b3c2}.RB{background:#a6dcbd}.WR{background:#a9cdf2}.TE{background:#f6ce8b}
+#board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+#board div{border-radius:5px;padding:5px 4px;min-height:50px;font-size:13px;line-height:1.2;overflow:hidden;background:var(--bg);color:var(--soft)}
+#board .h{min-height:0;background:none;text-align:center;font-weight:600}#board .me{color:var(--ink);box-shadow:inset 0 -3px var(--cta);border-radius:0}
+#board .QB,#board .RB,#board .WR,#board .TE{color:#1d1512}
+#board .QB{background:#f4b3c2}#board .RB{background:#a6dcbd}#board .WR{background:#a9cdf2}#board .TE{background:#f6ce8b}
+#board b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+#board .now{outline:3px solid var(--cta);outline-offset:-3px}
+#board .mine{box-shadow:inset 0 0 0 2px var(--ink)}
+table{width:100%;border-collapse:collapse}td,th{text-align:start;padding:9px 8px 9px 0;border-top:1px solid var(--line);vertical-align:top}th{border:0;color:var(--soft);font-weight:500;font-size:14px}
+.grey{background:var(--fill)}.notes p{max-width:68ch;margin-bottom:10px}
+[hidden]{display:none!important}
+</style></head><body>
+{% include "_nav.html" %}
+<header class="band top">
+ <div><h1>Battle Royale draft</h1><p class="soft" id="slate">Loading this week’s players…</p><p class="sm" id="warn" hidden></p></div>
+ <div class="row" id="modes" role="group" aria-label="Mode">
+  <button data-m="practice">Practice</button><button data-m="live">Live draft</button></div>
+ <div class="row seats" id="seats" role="group" aria-label="Your seat"><span>Seat</span></div>
+ <p class="sm soft" id="how"></p>
+</header>
+<div class="band" id="clock"><div aria-live="polite"><div class="big" id="who"></div><span class="sm" id="when"></span></div><div class="row"><button id="undo">Undo</button></div></div>
+<main>
+<section class="band" id="reviewBox" hidden><h2 id="revTitle">Your picks against the tool</h2><p class="soft" id="revSum"></p><table><thead><tr><th>Pick</th><th>You took</th><th>Tool's pick</th></tr></thead><tbody id="review"></tbody></table></section>
+<div class="band cols" id="work">
+ <section><h2 id="recTitle">Take</h2><ul id="recs"></ul></section>
+ <section><h2 id="listTitle">Record the pick</h2>
+  <label class="soft sm" for="find">Search players</label><input id="find" autocomplete="off" placeholder="Name or team">
+  <div class="row" id="filters" style="margin:10px 0" role="group" aria-label="Position"></div>
+  <ul id="list"></ul><button id="skip" style="margin-top:8px">Someone not listed</button></section>
+</div>
+<section class="band grey"><h2>Board</h2><div id="board"></div></section>
+<section class="band"><h2>Your team</h2><ul id="team"></ul>
+ <div class="row" style="margin-top:14px"><button id="restart">Start this draft over</button><button id="back" hidden>Bring the old one back</button></div></section>
+<section class="band grey notes"><h2>Players who are out</h2>
+ <p>Check the inactives before you draft. Mark anyone ruled out and the list is worked out again without him.</p>
+ <div class="row" id="outs"></div><button id="markout" aria-pressed="false" style="margin-top:8px">Mark a player out</button></section>
+<section class="band notes"><h2>What this is based on</h2>
+ <p>Projections are Sleeper's for this week in Battle Royale scoring, refetched every half hour while this page is open. Out and Doubtful players are left off; Questionable ones are counted as playing two times in three.</p>
+ <p>The top three players by points over a spare player at their position get simulated: 24 finished drafts, each played 2,000 times and paid by the $40K Flea Flicker prize table. The best paid goes first.</p>
+ <p>Tested on 99 Sundays from 2021 to 2026, its teams beat 56% of teams drafted by computer drafters and landed in the top tenth 14% of the time, against 10% for a computer drafter. Real rooms may be tougher or easier.</p>
+ <p id="adpNote"></p>
+ <p>The BBA bookmark from the playoff page works in a Battle Royale room too. Click it there and this page follows the draft.</p></section>
+</main>
+<script src="{{ asset('battle-engine.js') }}"></script>
+<script>
+{
+const B=Battle,$=i=>document.getElementById(i),ENGINE=new URL("{{ asset('battle-engine.js') }}",location.href).href;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let KEY='',D=null,PL=[],byId=new Map(),DKADP={},LIVE=null,following=null,sentNames=0;
+let S={mode:'practice',seat:{practice:4,live:4},picks:{practice:[],live:[]},out:[],seed:1},old=null,filt='All',marking=false;
+let pool=[],ix=new Map(),order=[],noise=null,job=0,worker=null,local=null,busy=true;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const restore=()=>{try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.picks)S=Object.assign(S,x)}catch(e){}};
+const picks=()=>S.picks[S.mode],me=()=>S.seat[S.mode]-1,next=()=>picks().length+1;
+const last=n=>{const w=n.replace(/ (Jr\.|Sr\.|II|III)$/,'').split(' ');return w.slice(1).join(' ')||n};
+// DK's own ADP once a room has sent it; until then the engine's guess.
+const adpOf=()=>Object.keys(DKADP).length>40?DKADP:null;
+const field=()=>PL.map(p=>S.out.includes(p.id)?{...p,status:'Out'}:p);
+function stateAt(ps,n){const st=B.fresh(pool);for(let k=0;k<n;k++){const i=ix.get(ps[k]);if(i!==undefined){st.taken[i]=1;st.teams[B.seatOf(k+1)].push(i)}}st.next=n+1;return st}
+// Runs in the worker: same players in, same pool order out.
+const BRAIN=`let ctx;function brain(d){if(d.t==='setup'){ctx=Battle.setup(d.players,d.adp,{limit:999});return {}}
+if(d.t==='rec')return {rows:Battle.recommend(ctx,d.st,d.me)};
+if(d.t==='review'){const sc=new Float32Array(ctx.W),mean=d.end.teams.map(t=>{Battle.score(t,ctx.pool,ctx.pts,ctx.W,sc);let s=0;for(const x of sc)s+=x;return s/ctx.W});
+return {mean,rows:d.sts.map(st=>Battle.recommend(ctx,st,d.me).slice(0,3))}}}`;
+const waits=new Map();
+function ask(d){const id=++job;d.id=id;return new Promise((ok,no)=>{if(worker){waits.set(id,[ok,no,d]);worker.postMessage(d)}else setTimeout(()=>{try{local=local||new Function('Battle',BRAIN+';return brain')(B);ok(local(d))}catch(e){no(e)}},30)})}
+function boot(){try{const src='importScripts('+JSON.stringify(ENGINE)+');\n'+BRAIN+'\nonmessage=e=>{try{postMessage({id:e.data.id,r:brain(e.data)})}catch(x){postMessage({id:e.data.id,err:String(x)})}}';
+ worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+ worker.onmessage=e=>{const w=waits.get(e.data.id);if(!w)return;waits.delete(e.data.id);e.data.err?w[1](Error(e.data.err)):w[0](e.data.r)};
+ worker.onerror=()=>{worker=null;const q=[...waits.values()];waits.clear();q.sort((a,b)=>a[2].id-b[2].id).forEach(([ok,no,d])=>ask(d).then(ok,no))}}catch(e){worker=null}}
+function rebuild(){const pl=field(),adp=adpOf();pool=B.prepare(pl,adp,999);ix=new Map(pool.map(p=>[p.id,p.i]));order=B.orderOf(pool);noise=B.noiseFor(pool,B.rng(S.seed*7919));
+ busy=true;ask({t:'setup',players:pl,adp}).then(()=>{busy=false;think()},fail);step()}
+const fail=()=>{$('recs').innerHTML='<li><span></span><span>The simulation stopped. Reload the page; your picks are saved.</span></li>'};
+function bots(){if(S.mode!=='practice')return;const ps=picks();while(ps.length<B.PICKS&&B.seatOf(ps.length+1)!==me()){const st=stateAt(ps,ps.length),i=B.botPick(pool,order,st,B.seatOf(ps.length+1),noise);ps.push(i<0?null:pool[i].id)}}
+function step(){bots();save();draw();if(!busy)think()}
+function take(id){if(following||next()>B.PICKS||(id&&picks().includes(id)))return;picks().push(id);$('find').value='';step()}
+const spot=(p,y)=>{const mate=y.find(q=>q.team===p.team&&p.pos!=='RB'&&q.pos!=='RB'&&(p.pos==='QB')!==(q.pos==='QB'));return mate?`Goes with your ${last(mate.name)}. `:''};
+let seq=0;
+function think(){const ps=picks(),n=ps.length,done=n>=B.PICKS,k=++seq;$('reviewBox').hidden=!done;$('work').hidden=done;
+ if(done){const mine=[];for(let i=1;i<=42;i++)if(B.seatOf(i)===me())mine.push(i);$('review').innerHTML='';$('revSum').textContent='Working it out…';
+  ask({t:'review',me:me(),end:stateAt(ps,42),sts:mine.map(i=>stateAt(ps,i-1))}).then(r=>{if(k!==seq)return;const m=r.mean[me()],rank=1+r.mean.filter(x=>x>m).length;
+   $('revSum').textContent=`Your team averages ${m.toFixed(0)} points, number ${rank} of 6 in this room. The best averages ${Math.max(...r.mean).toFixed(0)}.`;
+   $('review').innerHTML=mine.map((pk,j)=>{const a=byId.get(ps[pk-1]),row=r.rows[j],f=row[0]&&pool[row[0].i],t3=row.some(x=>pool[x.i].id===ps[pk-1]);
+    return `<tr><td>${pk}</td><td>${a?esc(a.name)+` <span class="soft sm">${a.pos} ${a.proj.toFixed(1)}</span>`:'Not listed'}</td><td>${f?(a&&f.id===a.id?'Same pick':esc(f.name)+` <span class="soft sm">${f.pos} ${f.proj.toFixed(1)}${t3?', yours was in its top three':''}</span>`):''}</td></tr>`}).join('')},fail);return}
+ const st=stateAt(ps,n);ask({t:'rec',st,me:me()}).then(({rows})=>{if(k!==seq)return;recs(rows,st)},fail)}
+function recs(rows,st){const on=B.seatOf(st.next)===me(),y=st.teams[me()].map(i=>pool[i]),coming=B.myNext(on?st.next+1:st.next,me());
+ $('recTitle').textContent=on?'Take':coming<=42?`Aim for at pick ${coming}`:'You have your seven';
+ const close=on&&rows.length>2&&rows[2].sim!==null&&rows[0].sim-rows[2].sim<.04*rows[0].sim;
+ $('recs').innerHTML=rows.map((r,j)=>{const p=pool[r.i],b=r.back===null?'':on?(j===0&&r.back<.05?'Won’t last to your next pick. ':`${Math.round(r.back*100)}% to last to pick ${coming}. `):`${Math.round(r.back*100)}% to be there. `;
+  return `<li class="${j||!on?'':'best'}"><span class="pos ${p.pos}">${p.pos}</span><span><b>${esc(p.name)}</b> <span class="sm" style="display:inline">${p.team}</span><span class="sm">${p.status?`<strong>${esc(p.status)}.</strong> `:''}${p.proj.toFixed(1)} projected, ${p.vor>=0?p.vor.toFixed(1)+' over':(-p.vor).toFixed(1)+' under'} a spare ${p.pos}. ${spot(p,y)}${b}${j===0&&close?'The top three are close, so take the one you like.':''}</span></span>${on&&!following?`<button class="${j?'':'go'}" data-id="${p.id}" aria-label="Take ${esc(p.name)}">Take</button>`:''}</li>`}).join('')}
+function draw(){const ps=picks(),n=next(),done=n>B.PICKS,s=done?-1:B.seatOf(n),on=s===me(),coming=B.myNext(n,me());
+ for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===S.mode);
+ [...$('seats').querySelectorAll('button')].forEach((b,i)=>{b.setAttribute('aria-pressed',i===me());b.disabled=!!following&&!!LIVE.my_position});
+ $('how').textContent={practice:'Five computer drafters pick around you. Changing seat starts a new practice draft.',live:following?'Following your DraftKings draft'+(LIVE.contest?', '+LIVE.contest:'')+(LIVE.my_position?'.':'. DraftKings did not say which seat is yours, so set it here.'):'Click the BBA bookmark in the DraftKings room and this page follows it. Or set your seat and tap each player as he is picked.'}[S.mode];
+ $('who').textContent=done?'Draft finished':on?'Your pick':`Seat ${s+1} is picking`;
+ $('when').textContent=done?'':`Pick ${n} of 42, round ${Math.ceil(n/6)}`+(on?'':coming<=42?`. You pick in ${coming-n}.`:'. You are finished.');
+ $('undo').disabled=!ps.some((_,i)=>S.mode==='live'||B.seatOf(i+1)===me());$('undo').hidden=!!following;$('work').className='band cols'+(on||following?'':' wait');
+ $('restart').hidden=!!following;$('back').hidden=!old||old.m!==S.mode;
+ if(busy&&!done)$('recs').innerHTML='<li><span></span><span class="soft">Playing out Sunday’s games…</span></li>';
+ let h='';for(let i=0;i<6;i++)h+=`<div class="h ${i===me()?'me':''}">${i===me()?'You':i+1}</div>`;
+ for(let r=0;r<7;r++)for(let c=0;c<6;c++){const k=r*6+(r%2?5-c:c),p=byId.get(ps[k]),cl=(k===n-1?'now ':'')+(p?p.pos:'')+(p&&c===me()?' mine':'');h+=`<div class="${cl}">${k<ps.length?(p?`<b title="${esc(p.name)}">${esc(last(p.name))}</b>${p.pos} ${p.team}`:esc(following&&LIVE.picks[k]?LIVE.picks[k].name:'Not listed')):k+1}</div>`}
+ $('board').innerHTML=h;
+ const mine=ps.map((id,i)=>B.seatOf(i+1)===me()?byId.get(id):null).filter(Boolean).sort((a,b)=>b.proj-a.proj),slots=['QB','RB','WR','WR','TE','Flex','Bench'],left=mine.slice();
+ $('team').innerHTML=slots.map(x=>{const j=left.findIndex(p=>x==='Bench'||p.pos===x||(x==='Flex'&&p.pos!=='QB')),p=j<0?null:left.splice(j,1)[0];return `<li><span class="${p?'pos '+p.pos:'soft sm'}">${p?p.pos:''}</span><span>${p?`<b>${esc(p.name)}</b> <span class="soft sm" style="display:inline">${p.team}</span>`:`<span class="soft">Open</span>`}<span class="sm">${x}</span></span><span>${p?p.proj.toFixed(1):''}</span></li>`}).join('');
+ $('outs').innerHTML=S.out.map(id=>`<button data-in="${id}">${esc(byId.get(id)?.name||id)}: put back</button>`).join('');
+ $('markout').setAttribute('aria-pressed',marking);$('markout').textContent=marking?'Done marking':'Mark a player out';list()}
+function list(){const q=$('find').value.trim().toLowerCase(),gone=new Set(picks()),on=B.seatOf(next())===me();
+ $('listTitle').textContent=marking?'Who is out?':following?'Who is left':on?'Or take someone else':'Record the pick';$('skip').hidden=marking||!!following||S.mode==='practice';
+ [...$('filters').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===filt));
+ const rows=order.map(i=>pool[i]).filter(p=>!gone.has(p.id)&&(filt==='All'||p.pos===filt)&&(!q||(p.name+' '+p.team).toLowerCase().includes(q))).slice(0,q?20:12);
+ $('list').innerHTML=rows.map(p=>`<li><span class="pos ${p.pos}">${p.pos}</span><span><b>${esc(p.name)}</b><span class="sm">${p.team}, ${p.proj.toFixed(1)} projected${p.status?', '+esc(p.status):''}</span></span><button ${following&&!marking?'hidden':''} data-id="${p.id}" aria-label="${marking?'Mark out':'Record'} ${esc(p.name)}">${marking?'Out':on?'Take':'Picked'}</button></li>`).join('')||'<li><span></span><span class="soft">Nobody left by that name.</span></li>'}
+function hit(id){if(marking){S.out.push(id);$('find').value='';rebuild()}else take(id)}
+for(let i=1;i<=6;i++)$('seats').insertAdjacentHTML('beforeend',`<button aria-label="Seat ${i}">${i}</button>`);
+$('filters').innerHTML=['All','QB','RB','WR','TE'].map(x=>`<button>${x}</button>`).join('');
+$('modes').onclick=e=>{const m=e.target.dataset.m;if(m&&m!==S.mode){S.mode=m;following=m==='live'&&LIVE&&LIVE.age_s<60?LIVE.draft_id:null;if(following)mirror();marking=false;step()}};
+$('seats').onclick=e=>{const i=+e.target.textContent;if(e.target.tagName!=='BUTTON'||i===me()+1)return;if(S.mode==='practice'){old={m:S.mode,p:picks().slice(),s:me()+1};S.picks.practice=[];}S.seat[S.mode]=i;step()};
+$('filters').onclick=e=>{if(e.target.tagName==='BUTTON'){filt=e.target.textContent;list()}};
+$('find').oninput=list;
+$('find').onkeydown=e=>{if(e.key==='Enter'&&$('find').value.trim()){const b=$('list').querySelector('button');if(b)hit(b.dataset.id)}};
+$('list').onclick=$('recs').onclick=e=>{const b=e.target.closest('button');if(b)b.parentNode.parentNode.id==='recs'?take(b.dataset.id):hit(b.dataset.id)};
+$('skip').onclick=()=>take(null);
+$('undo').onclick=()=>{const ps=picks();if(S.mode==='practice'){while(ps.length&&B.seatOf(ps.length)!==me())ps.pop()}ps.pop();step()};
+$('restart').onclick=()=>{old={m:S.mode,p:picks().slice(),s:me()+1};S.picks[S.mode]=[];if(S.mode==='practice'){S.seed++;noise=B.noiseFor(pool,B.rng(S.seed*7919))}step();scrollTo(0,0)};
+$('back').onclick=()=>{S.picks[old.m]=old.p;S.seat[old.m]=old.s;old=null;step()};
+$('outs').onclick=e=>{const id=e.target.dataset.in;if(id){S.out=S.out.filter(x=>x!==id);rebuild()}};
+$('markout').onclick=()=>{marking=!marking;draw();if(marking){$('work').hidden=false;$('find').focus()}else think()};
+
+/* The slate: the week's Sunday 1 and 4 PM games, or the teams in the room DK sent. */
+function slate(){const teams=following&&LIVE.teams,games=D.games.filter(g=>teams?teams.includes(g.home)&&teams.includes(g.away):g.main),of={};
+ games.forEach(g=>{of[g.home]=of[g.away]=g.id});
+ PL=D.players.filter(p=>of[p.team]).map(p=>({...p,game:of[p.team]}));byId=new Map(PL.map(p=>[p.id,p]));
+ $('slate').textContent=`Week ${D.week}, ${games.length} ${teams?'games in this room':'games, Sunday 1 PM and 4 PM ET'}. Projections are ${D.age_min<2?'fresh':D.age_min<120?D.age_min+' minutes old':Math.round(D.age_min/60)+' hours old'}.`;
+ $('warn').hidden=!D.error;$('warn').textContent=D.error?`The last refresh failed (${D.error}), so these are the older numbers.`:'';
+ $('adpNote').textContent=adpOf()?"The chance a player lasts uses DraftKings' own draft order from a real room.":"DraftKings' own draft order hasn't been seen yet this week, so the chance a player lasts is an estimate from the projections."}
+function mirror(){S.picks.live=[];LIVE.picks.forEach(p=>{S.picks.live[p.n-1]=p.id});S.picks.live=Array.from(S.picks.live,x=>x||null);if(LIVE.my_position)S.seat.live=LIVE.my_position}
+/* DK serves its player list to any page without a login; the bookmark often cannot read it
+ * on DK's own page (see playoff.html sendNames). Asked for once a minute at most. */
+async function sendNames(dg){if(Date.now()-sentNames<60000)return;sentNames=Date.now();
+ const r=await fetch(`https://api.draftkings.com/draftgroups/v1/draftgroups/${encodeURIComponent(dg)}/draftables?format=json`,{credentials:'omit'});if(!r.ok)return;
+ const list=((await r.json()).draftables||[]).map(x=>({draftableId:x.draftableId,playerId:x.playerId,displayName:x.displayName||`${x.firstName||''} ${x.lastName||''}`.trim(),position:x.position,teamAbbreviation:x.teamAbbreviation||x.teamAbbrev}));
+ await fetch(`/api/playoff/draftables/${encodeURIComponent(dg)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draftables:list})})}
+/* Follow the room by itself. A finished board already seen is not followed again. */
+async function poll(){const r=await fetch('/api/battle/live');if(!r.ok)return;const v=(await r.json()).live;if(!v)return;
+ const was=LIVE;LIVE=v;if(v.names_needed)sendNames(v.draft_group_id).catch(()=>{});
+ const start=!following&&v.age_s<30&&v.picks.length<42;
+ if(start){following=v.draft_id;S.mode='live';marking=false}
+ if(!following||S.mode!=='live')return;
+ if(following!==v.draft_id&&v.age_s<30)following=v.draft_id;
+ const key=x=>x?JSON.stringify([x.draft_id,x.my_position,x.picks]):'',teams=x=>x?JSON.stringify([x.teams,x.adp]):'';
+ $('warn').hidden=v.age_s<20||v.picks.length>=42;if(v.age_s>=20)$('warn').textContent=`Nothing from the DraftKings tab for ${Math.round(v.age_s)} seconds. Check that its BBA badge is still there.`;
+ if(!start&&key(was)===key(v)&&teams(was)===teams(v))return;
+ mirror();if(start||teams(was)!==teams(v)){if(v.adp)DKADP=v.adp;slate();rebuild()}else step()}
+let seen=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden)seen=Date.now()});
+// A forgotten tab stops asking after 45 minutes, so it does not keep the server awake.
+(function loop(){if(!document.hidden)seen=Date.now();(D&&Date.now()-seen<27e5?poll():Promise.resolve()).catch(()=>{}).then(()=>setTimeout(loop,following?3000:5000))})();
+async function getData(){const r=await fetch('/api/battle/data'),d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);return d}
+async function start(){boot();try{D=await getData()}catch(e){$('slate').textContent='No players yet: '+e.message+'. Try again in a couple of minutes.';return}
+ KEY=`bba_battle_${D.season}_${D.week}`;DKADP=D.adp||{};restore();slate();rebuild();
+ // The server answers with its old copy while it fetches a new one, so ask again; never mid-draft.
+ setInterval(async()=>{if(document.hidden||following||D.age_min<30&&Date.now()-start.at<18e5)return;try{const d=await getData();start.at=Date.now();if(d.fetched_at!==D.fetched_at&&d.week===D.week&&!following){D=d;DKADP=d.adp||{};slate();rebuild()}}catch(e){}},60000);start.at=Date.now()}
+start();
+}
+</script></body></html>

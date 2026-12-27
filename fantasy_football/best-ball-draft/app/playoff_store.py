@@ -46,7 +46,7 @@ def _conn():
         return None
 
 
-def load():
+def load(slot: str = SLOT):
     """The stored payload, {} if none, None if the store is unreachable."""
     conn = _conn()
     if not conn:
@@ -54,7 +54,7 @@ def load():
     try:
         with conn, conn.cursor() as cur:
             cur.execute(_DDL)
-            cur.execute("SELECT payload FROM playoff_inputs WHERE slot = %s", (SLOT,))
+            cur.execute("SELECT payload FROM playoff_inputs WHERE slot = %s", (slot,))
             row = cur.fetchone()
             return json.loads(row[0]) if row and row[0] else {}
     except Exception as e:
@@ -84,8 +84,8 @@ def uploaded_at():
         conn.close()
 
 
-def save(payload: dict) -> bool:
-    """Replace the slot. True only if Postgres accepted the write."""
+def save(payload: dict, slot: str = SLOT) -> bool:
+    """Replace the slot (app/battle.py keeps its own, 'battle:...'). True only if Postgres accepted the write."""
     conn = _conn()
     if not conn:
         return False
@@ -97,7 +97,7 @@ def save(payload: dict) -> bool:
                 VALUES (%s, %s, now())
                 ON CONFLICT (slot) DO UPDATE SET
                     payload = excluded.payload, uploaded_at = now()
-            """, (SLOT, json.dumps(payload)))
+            """, (slot, json.dumps(payload)))
         return True
     except Exception as e:
         _log.warning(f'[playoff-store] save failed: {e!r}')

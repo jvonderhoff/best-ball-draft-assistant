@@ -471,6 +471,12 @@ Draft week, step by step: `docs/PLAYOFF_RUNBOOK.md`.
   confident wrong numbers without it. An average roster must come out at 1/6, 1/36,
   1/216, and the ADP seats are the control.
 
+## Battle Royale (`/battle`)
+
+DK's one-week, six-team contest: its own players and engine, sharing only the bookmark with
+`/playoff` (docs/STATUS.md, 2026-12-27). After changing `static/battle-engine.js`, run
+`tools/battle-backtest.js`; its header says what the weekly file holds.
+
 ## How this codebase decides things
 
 This matters more than any individual convention.

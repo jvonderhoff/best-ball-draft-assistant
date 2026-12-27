@@ -11,6 +11,25 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-12-27: Battle Royale (`/battle`)
+
+DK's one-week contest: six teams, seven rounds, 42 picks. On the user's ask, after a first
+draft where they "struggled to know what to pick".
+
+- `static/battle-engine.js` picks, in the browser. `app/battle.py` gets the week's players
+  from Sleeper itself (nothing is pushed from the Mac) and holds the live board.
+- **Same bookmark as `/playoff`, no re-drag.** `playoff_push` hands a 42-slot board, or one
+  whose contest says Battle Royale, to `battle.push`, so it never reaches the playoff pools
+  or Playoff teams. Tested with a replayed draft, **not yet in a real room**.
+- Finished rooms are kept with DK's ADP (`playoff_inputs`, slots `battle:draft:<id>`), to
+  replace the guess at how real drafters stray from ADP (`stray` in the engine).
+- Backtest, 99 Sundays of 2021-26 (`tools/battle-backtest.js`): beats 56% of bot teams, top
+  tenth 14% (a bot 10%). Best value alone: 55% and 13%. Simulating every candidate did
+  worse (about 52%), so only the top three are simulated. Several versions were compared
+  on the same Sundays, so expect a little less.
+
+---
+
 ## 2026-12-26: changes need a sign-in; Yahoo and the old DK intake are gone
 
 The user asked for a security pass. The rule and how to check it: `CLAUDE.md`, "Signing in".
