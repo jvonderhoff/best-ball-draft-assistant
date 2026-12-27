@@ -44,6 +44,25 @@ The user asked for a security pass. The rule and how to check it: `CLAUDE.md`, "
 
 ---
 
+## 2026-12-27: playoff — ranked by prize money
+
+`static/playoff-money.js` ranks picks by expected prize money instead of the chance to
+reach the final (PLAYOFF_LAB row 51). Published on the user's yes. Simulated only: winnings +8 to +20% by contest.
+
+- The real contests' payouts are in `PRIZES`. `STEER` says which table steers which contest:
+  the Fair Catch its own, the other three the Nickel's. A big contest's own table did worse.
+- ▲ no longer moves a row. It marks the best row when he joins players already held. The
+  "Queue ▲ stack first" switch is hidden, since the queue follows the table.
+- "≈" is now within 5% of the best row (`TIE`), and "vs best" is prize money. "Final" is under
+  Details, so "vs best" fits on a phone.
+- The workers build the tables once per ADP: 10-12 s at page load with 3 workers in a cloud
+  browser. A pick then settles in under half a second. Without workers the page ranks as before.
+- `tools/playoff-money-check.js` checks the payouts, the 1-in-216 average and, given lab
+  drafts, the picks. Tested on a practice draft and a replayed live board, not in a real room.
+- A change to the prizes, the ADP format or `playoff-sim.js` needs that check run again.
+
+---
+
 ## 2026-12-27: playoff — the ▲ stack pick is shown first
 
 The user: "Shouldn't we put that stack pick up top if we think it's the best pick?"

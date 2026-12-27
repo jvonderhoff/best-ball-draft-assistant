@@ -119,7 +119,13 @@
       .grid { gap: 0; } .grid > div { display: contents; }
       #recCard { order: 1; } #rosterCard { order: 2; } #availCard { order: 3; } #mocksCard { order: 4; } #entriesCard { order: 5; } #teamsCard { order: 6; }
     }
-  </style>
+  /* Phones: ▲ and ● go under the name, so "vs best" stays on screen. */
+@media (max-width: 600px) {
+  #recs td:first-child { white-space: normal; }
+  #recs td:first-child .lean, #recs td:first-child .noreach { display: block; margin-left: 36px; }
+  #recs th, #recs td { padding-left: 4px; padding-right: 4px; }
+}
+</style>
 </head>
 <body class="simple">
 {% include '_nav.html' %}
@@ -210,6 +216,7 @@
 
 <script src="{{ asset('playoff-sim.js') }}"></script>
 <script src="{{ asset('recommender-playoff.js') }}"></script>
+<script src="{{ asset('playoff-money.js') }}"></script>
 <script src="{{ asset('playoff-mine.js') }}"></script>
 <script>
 'use strict';
@@ -235,10 +242,10 @@ const nextTick = () => new Promise(r => setTimeout(r, 30));
 const Pool = { ws: [], jobs: [], cbs: new Map(), seq: 0, ok: false, ready: null };
 function poolStart() {
   if (typeof Worker === 'undefined') return;
-  // One per spare core, at most 6: each holds its own ~25 MB of worlds and field.
+  // One per spare core, at most 6: each holds its own ~25 MB of worlds and field, and ~55 MB for prize money.
   const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
   const scripts = [...document.querySelectorAll('script[src]')].map(x => x.src)
-    .filter(u => /\/(playoff-sim|recommender-playoff)\.js/.test(u));
+    .filter(u => /\/(playoff-sim|recommender-playoff|playoff-money)\.js/.test(u));
   try {
     for (let k = 0; k < n; k++) {
       const w = new Worker('{{ asset("playoff-worker.js") }}');
@@ -284,15 +291,17 @@ function poolDispatch() {
   }
 }
 function setAdp(adp, source) {
-  S.adp = adp; S.adpSource = source;
+  S.adp = adp; S.adpSource = source; S.moneyP = null; S.money = false;
   if (Pool.ok) for (const w of Pool.ws) poolCall(w, { type: 'adp', adp }).catch(e => poolFail(String(e)));
 }
 
-/* The page always ranks by P(reach the final). A Payouts box that switched it to
+/* The page ranks by prize money (playoff-money.js, PLAYOFF_LAB row 51), and by P(reach
+ * the final) only when the workers are off. A Payouts box that switched it to
  * expected winnings was removed 2026-11-27: measured on 20 paired drafts it won the
  * group 19.7% vs 38.7% and lost on winnings too, because first place (~0.2% of worlds)
  * is too rare for the completions to rank on, so the order was mostly noise
- * (STATUS 2026-11-27). Do not bring it back without beating that test. */
+ * (STATUS 2026-11-27). Row 51 replays the Super Bowl and steers by a flat prize table to
+ * get past that; do not feed a contest's own ladder in here instead. */
 function format() {
   return { ...PlayoffRec.PRESETS[$('preset').value] };
 }
@@ -324,7 +333,8 @@ async function load() {
   loadMyDrafts();
   // Real ADP when any bookmarklet run has saved DK's pool; synthetic otherwise.
   if (!(await loadPool(true))) await refresh();
-  // Build the field now, in the background, so the first pick does not wait for it.
+  // Built after the prize tables, in the background: the finished draft's odds need it.
+  await ensureMoney();
   ensureField();
 }
 
@@ -550,6 +560,26 @@ function ensureField() {
   return p;
 }
 
+/* The prize-money tables, a slice of the worlds per worker, once per ADP. S.money is
+ * true once every worker holds them all. */
+function ensureMoney() {
+  if (S.moneyP || !Pool.ok) return S.moneyP;
+  const p = S.moneyP = (async () => {
+    try {
+      await Pool.ready;
+      const n = Pool.ws.length, cut = k => Math.round(PlayoffMoney.WORLDS * k / n);
+      const parts = (await Promise.all(Pool.ws.map((w, k) => poolCall(w, { type: 'moneyPart', from: cut(k), to: cut(k + 1) })))).map(d => d.part);
+      if (S.moneyP !== p) return;                          // the ADP changed meanwhile
+      await Promise.all(Pool.ws.map(w => poolCall(w, { type: 'moneyTables', parts })));
+      if (S.moneyP === p) S.money = true;
+    } catch (err) { poolFail(String(err)); }
+  })();
+  return p;
+}
+const byMoney = () => S.money && Pool.ok;
+/* What a table needs before it can be worked out. */
+async function ensureReady() { await ensureMoney(); if (!byMoney()) await ensureField(); }
+
 async function refresh() {
   if (!S.ctx) return;
   const token = S.recToken = (S.recToken || 0) + 1;   // stops a refine loop from an older board
@@ -572,8 +602,8 @@ async function refresh() {
   // until this pick's own first table replaces it.
   const early = earlyRows(nextPick());
   if (early) renderEarly(early, 0);
-  else if (!S.field) $('recs').textContent = 'Building the field (bot boards and later-round opponents, a few seconds once per draft)…';
-  await ensureField();
+  else if (!byMoney()) $('recs').textContent = 'Working out what each finish pays (a few seconds, once per draft)…';
+  await ensureReady();
   if (token !== S.recToken) return;
   if (!early) $('recs').textContent = 'Thinking…';
   await nextTick();
@@ -615,7 +645,7 @@ async function startEarly(token, pick) {
   const prev = earlyRows(pick);
   if (prev) renderEarly(prev, away);
   else $('recs').textContent = `Your pick is ${away} away. Working out likely picks…`;
-  await ensureField();
+  await ensureReady();
   if (token !== S.recToken) return;
   const f = format(), rs = rosters(), taken = S.picks.map(p => p.idx);
   const board = { mySeat: S.mySeat, rosters: rs, taken, nextPick: pick };
@@ -638,12 +668,20 @@ function earlyRows(pick) {
   const P = S.ctx.players, taken = new Set(S.picks.map(p => p.idx));
   const rows = e.out.results.filter(r => !taken.has(r.idx) && teamOdds(P[r.idx].team).make > 0);
   if (!rows.length) return null;
-  const lean = PlayoffRec.stackLean(rows, e.out.key, P, myTeamCounts(), leanConf());
+  const lean = stackRow(rows, e.out.key);
   return { rows, key: e.out.key, m: e.out.m, left: e.left, lean,
     calm: PlayoffRec.noReach(PlayoffRec.stackFirst(rows, lean), S.adp, pick) };
 }
 // The both-conferences lean (PLAYOFF_LAB row 50) runs only in the contests it won in.
 const leanConf = () => (format().bothConf ? S.ctx.conf : undefined);
+// By prize money there is no lean: stacks already count at what they win. ▲ then only
+// says that the best row joins players I hold.
+function stackRow(rows, key) {
+  const P = S.ctx.players, mine = myTeamCounts();
+  if (key !== 'ev') return PlayoffRec.stackLean(rows, key, P, mine, leanConf());
+  const held = rows.length ? mine[P[rows[0].idx].team] || 0 : 0;
+  return held ? { r: rows[0], held } : null;
+}
 // Why the ▲ row: a teammate of players I hold, or the smaller of my two conference stacks.
 function leanWhy(lean) {
   const t = S.ctx.players[lean.r.idx].team, c = S.ctx.conf[t];
@@ -668,7 +706,7 @@ function renderEarly(e, away) {
     : '<b>Your pick.</b> This is the early list, updating now…';
   $('recs').innerHTML = `<div class="msg verdict">${head}</div>
     <table id="early"><tr><th>Player</th><th>Team</th><th class="n">ADP</th>${away ? '<th class="n" title="chance he is still there when your turn comes">Still there</th>' : ''}
-    <th class="n" title="his value as a share of the best row's, the one with the highest chance to reach the final">vs best</th></tr>${body}</table>
+    <th class="n" title="his value as a share of the best row's, ${bestIs()}">vs best</th></tr>${body}</table>
     ${away ? `<div class="refine">${e.m} of ${REFINE_TO} simulated drafts. The list is worked out again on your turn.</div>` : ''}`;
 }
 
@@ -702,10 +740,10 @@ async function refine(token, f, board, opts, runs, sv, t0) {
  * seed order, so the table does not depend on which worker finished first.
  * onTable: takes each merged table instead of renderRecs (startEarly). */
 async function recParallel(token, f, board, avoid, include, t0, onTable) {
-  const runs = new Map();
+  const runs = new Map(), money = byMoney(), contest = PlayoffMoney.STEER[$('preset').value];
   let sv;
   const draw = () => {
-    const out = PlayoffRec.mergeRuns([...runs.keys()].sort((a, b) => a - b).map(s => runs.get(s)));
+    const out = PlayoffRec.mergeRuns([...runs.keys()].sort((a, b) => a - b).map(s => runs.get(s)), money ? PlayoffMoney.TIE : undefined);
     if (onTable) { onTable(out); return; }
     if (sv === undefined) sv = survivalFor(f, board, out);
     renderRecs(out, f, performance.now() - t0, sv);
@@ -714,7 +752,7 @@ async function recParallel(token, f, board, avoid, include, t0, onTable) {
     // January: seed 1000 screens all 40 alone, then the rest score only its best
     // 20 (focusSet). Same seeds as unfocused, so a kept player's numbers match.
     let only;
-    if (S.ctx.seedsFinal) {
+    if (S.ctx.seedsFinal && !money) {
       const d = await poolJob(token, { type: 'rec', format: f, board, avoid, include, seed: 1000 });
       if (!d || token !== S.recToken) return;
       const set = focusSet(d.run, include);
@@ -722,7 +760,8 @@ async function recParallel(token, f, board, avoid, include, t0, onTable) {
       runs.set(1000, keepOnly(d.run, set));
     }
     await Promise.all(Array.from({ length: REFINE_TO }, (_, k) => k).filter(k => !runs.has(1000 + k)).map(k =>
-      poolJob(token, { type: 'rec', format: f, board, avoid, include, seed: 1000 + k, only }).then(d => {
+      poolJob(token, money ? { type: 'money', format: f, board, contest, draft: k, avoid, include }
+        : { type: 'rec', format: f, board, avoid, include, seed: 1000 + k, only }).then(d => {
         if (!d || token !== S.recToken) return;
         runs.set(1000 + k, d.run);
         if (runs.size >= 3 && (runs.size % 3 === 0 || runs.size === REFINE_TO)) draw();
@@ -908,10 +947,12 @@ $('queueStack').checked = localStorage.getItem('bba_playoff_queue_stack') !== 'f
 // Sent again at once: a settled table does not redraw, so waiting for one would miss this pick.
 $('queueStack').onchange = () => { localStorage.setItem('bba_playoff_queue_stack', String($('queueStack').checked)); if (S.requeue) S.requeue(); };
 
+// What "vs best" measures from, for the tooltips.
+const bestIs = () => (byMoney() ? 'the one that wins the most prize money' : 'the one with the highest chance to reach the final');
 function renderRecs(out, f, ms, sv) {
   const P = S.ctx.players;
-  const evMode = out.key === 'ev';
-  $('recMeta').textContent = `${f.label} · ${Math.round(ms)} ms · ranked by ${evMode ? 'EV over entered prizes' : 'P(reach final)'}`;
+  const evMode = out.key === 'ev', tieAt = evMode ? PlayoffMoney.TIE : PlayoffRec.TIE_RATIO;
+  $('recMeta').textContent = `${f.label} · ${Math.round(ms)} ms · ranked by ${evMode ? 'prize money' : 'P(reach final)'}`;
   const myTeams = myTeamCounts();
   const wk = S.wk1 || { late: false };
   // Hide players whose team makes the playoffs in 0% of worlds (the user, 2026-12-22,
@@ -925,7 +966,7 @@ function renderRecs(out, f, ms, sv) {
   // (PlayoffRec.stackLean, PLAYOFF_LAB rows 40, 48, 50). Shown first since 2026-12-27 (the
   // user: "shouldn't we put that stack pick up top if we think it's the best pick?"); the
   // rest stay in recommend()'s order, and ≈ and "vs best" still measure from its first row.
-  const lean = PlayoffRec.stackLean(live, out.key, P, myTeams, leanConf());
+  const lean = stackRow(live, out.key);
   // ● no reach (the user, 2026-12-26): the best row at most REACH_MAX picks ahead of ADP,
   // when the row shown first is a reach (PlayoffRec.noReach). Display only; never queued.
   const calm = PlayoffRec.noReach(PlayoffRec.stackFirst(live, lean), S.adp, nextPick());
@@ -951,16 +992,18 @@ function renderRecs(out, f, ms, sv) {
   const SIMPLE_TIES = 6;
   const clear = nTie <= 1;
   let nt = 0;
-  const inSimple = shown.map(r => clear ? r === live[0] : (r.tie && nt++ < SIMPLE_TIES));
+  const inSimple = shown.map((r, k) => evMode ? k < SIMPLE_TIES : clear ? r === live[0] : (r.tie && nt++ < SIMPLE_TIES));
   const nSimple = inSimple.filter(Boolean).length;
   if (lean) inSimple[0] = true;
   if (calm) inSimple[shown.indexOf(calm)] = true;
   const name = r => esc(P[r.idx].name);
+  const near = live.slice(1).filter(r => r.tie).slice(0, 2).map(name);
   const verdict = !shown.length ? ''
+    : evMode ? `<div class="msg simple-only verdict"><b>Take ${name(live[0])}${lean ? ' ▲' : ''}.</b> He wins the most prize money in simulated contests${lean ? `, and you hold ${lean.held} from ${esc(P[lean.r.idx].team)}` : ''}. ${near.length ? `${near.join(' and ')} ${near.length > 1 ? 'are' : 'is'} about as good.` : 'No other player is close.'}</div>`
     : lean ? `<div class="msg simple-only verdict"><b>Take ${name(lean.r)} ▲.</b> ${esc(leanWhy(lean))}, and ${lean.both ? 'a stack in each conference' : 'stacks'} won more in simulated contests. ${name(live[0])} has the best chance to reach the final; ${name(lean.r)} is worth ${pct(share(lean.r), 0)} of him.</div>`
     : clear ? `<div class="msg simple-only verdict"><b>Take ${esc(P[shown[0].idx].name)}.</b> No other player is close.</div>`
     : `<div class="msg simple-only verdict"><b>${nSimple} about equal${nTie > nSimple ? ` (top ${nSimple} of ${nTie})` : ''}.</b> Their order is noise: any is a fair pick, so take one that fits your stacks.</div>`;
-  const calmLine = calm ? `<div class="msg simple-only"><b>● To avoid a reach, take ${esc(P[calm.idx].name)}.</b> ${name(shown[0])} usually goes ${Math.round(S.adp[shown[0].idx] - nextPick())} picks from now; ${calm === live[0] ? `${name(calm)} has the best chance to reach the final` : `${name(calm)} is worth ${pct(share(calm) / share(shown[0]), 0)} of him`}.</div>` : '';
+  const calmLine = calm ? `<div class="msg simple-only"><b>● To avoid a reach, take ${esc(P[calm.idx].name)}.</b> ${name(shown[0])} usually goes ${Math.round(S.adp[shown[0].idx] - nextPick())} picks from now; ${calm === live[0] ? `${name(calm)} ${evMode ? 'wins the most prize money' : 'has the best chance to reach the final'}` : `${name(calm)} is worth ${pct(share(calm) / share(shown[0]), 0)} of him`}.</div>` : '';
   const rows = shown.map((r, k) => {
     const p = P[r.idx];
     const o = teamOdds(p.team);
@@ -976,10 +1019,11 @@ function renderRecs(out, f, ms, sv) {
       <td class="n${S.wc[r.idx] < 0.5 ? ' warn' : ''}">${pct(S.wc[r.idx], 0)}</td>
       <td class="n full${o.bye >= 0.3 ? ' warn' : ''}">${pct(o.bye, 0)}</td>${nextCell(r.idx)}
       <td class="n full${o.make < 0.5 ? ' bad' : ''}">${pct(o.make, 0)}</td><td class="n full">${o.games.toFixed(2)}</td>
-      <td class="n full">${pct(r.pR[0])}</td><td class="n full">${pct(r.pR[1], 2)}</td><td class="n">${pct(r.pFinal, 2)}</td>
-      <td class="n${share(r) < 0.6 ? ' warn' : ''}" title="his value as a share of the best row's, the one with the highest chance to reach the final: 100% costs nothing, 60% gives up 40% of it">${pct(share(r), 0)}</td>
+      <td class="n full">${pct(r.pR[0])}</td><td class="n full">${pct(r.pR[1], 2)}</td><td class="n${evMode ? ' full' : ''}">${pct(r.pFinal, 2)}</td>
+      <td class="n${share(r) < 0.6 ? ' warn' : ''}" title="his value as a share of the best row's, ${bestIs()}: 100% costs nothing, 60% gives up 40% of it">${pct(share(r), 0)}</td>
       <td class="n full">${evMode ? '$' + r.ev.toFixed(2) : pct(r.pWin, 3)}</td></tr>`;
   }).join('');
+  $('queueStack').parentElement.style.display = evMode ? 'none' : '';   // the best row is already first
   const steady = out.m >= REFINE_TO
     ? `Settled on ${out.m} simulated drafts.`
     : `Settling: ${out.m} of ${REFINE_TO} simulated drafts — the top rows can still move.`;
@@ -990,18 +1034,18 @@ function renderRecs(out, f, ms, sv) {
     <th class="n full" title="P(his team makes the playoffs)">In</th>
     <th class="n full" title="His team's expected playoff games">G</th>
     <th class="n full" title="P(win your round-1 pod)">Rd 1</th><th class="n full" title="P(win round 1 and 2)">Rd 2</th>
-    <th class="n" title="P(reach the final)">Final</th>
-    <th class="n" title="his value as a share of the best row's, the one with the highest chance to reach the final: 100% costs nothing, 60% gives up 40% of it">vs best</th><th class="n full">${evMode ? 'EV' : 'P(1st)'}</th></tr>${rows}</table>
+    <th class="n${evMode ? ' full' : ''}" title="P(reach the final)">Final</th>
+    <th class="n" title="his value as a share of the best row's, ${bestIs()}: 100% costs nothing, 60% gives up 40% of it">vs best</th><th class="n full">${evMode ? 'EV' : 'P(1st)'}</th></tr>${rows}</table>
     <div class="msg simple-only">${shown.length > nSimple ? `Details shows all ${shown.length} rows. ` : ''}
     ${vary ? '<b>◆ vary</b> the tied pick your other entries use least. ' : ''}<b>Wk1</b> his chance to play wild-card week. <b>Next</b> his chance to still be there at your next pick${sv ? ` (#${sv.next})` : ''}.
-    <b>vs best</b> his value as a share of the row with the best chance to reach the final.
+    <b>vs best</b> ${evMode ? "his prize money as a share of the best row's" : 'his value as a share of the row with the best chance to reach the final'}.
     Filled team chips are teams already on your roster.${nDead ? ` ${nDead} eliminated player${nDead > 1 ? 's' : ''} (0% to make the playoffs) hidden.` : ''}</div>${stackTable(out, nextCell, myTeams)}
-    <div class="msg full">Each row assumes you take him now and ADP drafts every remaining pick, yours included.
+    <div class="msg full">Each row assumes you take him now${evMode ? ', ADP drafts the rest of your picks, and the others stack the way real opponents do' : ' and ADP drafts every remaining pick, yours included'}.
     Same simulated postseasons for every row, so differences are paired.
     <b>Wk1</b>: his chance to play wild-card week. <b>In</b>, <b>Bye</b>, <b>G</b>: his team's chance to make the playoffs, to have a round-1 bye (zero in round 1), and its expected games.
-    ${nTie > 1 ? `<b>≈</b> ${nTie} rows within ${Math.round((1 - PlayoffRec.TIE_RATIO) * 100)}% of the best row's value: inside the simulator's noise, so their order means little and any of them is a fair pick.`
-      : `No other row is within ${Math.round((1 - PlayoffRec.TIE_RATIO) * 100)}% of the best row's value.`}
-    ${lean ? `<b>▲ stack</b>: the pick a ${Math.round(PlayoffRec.STACK_LEAN * 100)}%-per-teammate lean would take, shown first.${format().bothConf ? ` In this contest it also adds ${Math.round(PlayoffRec.BOTH_LEAN * 100)}% for growing the smaller of your AFC and NFC stacks, because only one team per conference reaches the Super Bowl.` : ''} It won more in simulated contests, for a slightly lower chance to reach the final; real postseasons are too few to prove it. The other rows are in order of value.` : ''}
+    ${nTie > 1 ? `<b>≈</b> ${nTie} rows within ${Math.round((1 - tieAt) * 100)}% of the best row's value: inside the simulator's noise, so their order means little and any of them is a fair pick.`
+      : `No other row is within ${Math.round((1 - tieAt) * 100)}% of the best row's value.`}
+    ${evMode ? (lean ? '<b>▲ stack</b>: the best pick also joins players you hold. Stacks get no extra push: they already count at what they win.' : '') : lean ? `<b>▲ stack</b>: the pick a ${Math.round(PlayoffRec.STACK_LEAN * 100)}%-per-teammate lean would take, shown first.${format().bothConf ? ` In this contest it also adds ${Math.round(PlayoffRec.BOTH_LEAN * 100)}% for growing the smaller of your AFC and NFC stacks, because only one team per conference reaches the Super Bowl.` : ''} It won more in simulated contests, for a slightly lower chance to reach the final; real postseasons are too few to prove it. The other rows are in order of value.` : ''}
     ${calm ? `<b>● no reach</b>: the best pick at most ${PlayoffRec.REACH_MAX} spots ahead of his ADP. It did not draft better teams than the top pick in simulated drafts, so take it if you prefer it.` : ''}
     ${vary ? `<b>◆ vary</b>: the tied pick your finished entries use least (${esc(vary.why)}); take it to keep entries from looking alike.` : ''}
     ${avoided().size ? `Avoiding ${esc([...avoided()].join(' '))}.` : ''}</div>`;
@@ -1025,7 +1069,7 @@ function stackTable(out, nextCell, myTeams) {
   }).join('');
   return `<div class="stackHead">Build around ${esc([...st].join(' '))}</div>
     <table><tr><th>Player</th><th>Team</th><th class="n">ADP</th><th class="n">Wk1</th><th class="n">Next</th>
-    <th class="n" title="his value as a share of the best row's, the one with the highest chance to reach the final: 100% costs nothing, 60% gives up 40% of it">vs best</th></tr>${body}</table>
+    <th class="n" title="his value as a share of the best row's, ${bestIs()}: 100% costs nothing, 60% gives up 40% of it">vs best</th></tr>${body}</table>
     <div class="msg">Reaching costs the gap in <b>vs best</b>. If <b>Next</b> is high, wait: he will likely be there next time. If it is low and you want this stack in this entry, now is the time.</div>`;
 }
 

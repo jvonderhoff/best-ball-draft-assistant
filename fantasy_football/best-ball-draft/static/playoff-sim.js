@@ -195,7 +195,7 @@
     const season = ctx.seasons ? ctx.seasons[(w || 0) % ctx.seasons.length] : null;
     const seeds = season ? season.seeds : ctx.seeds;
     const drift = season ? season.drift : null;
-    const log = { WC: [], DIV: [], CON: [], SB: [], seeds };
+    const log = { WC: [], DIV: [], CON: [], SB: [], seeds, drift };
     const afc = conference(ctx, seeds.AFC, rng, log, drift);
     const nfc = conference(ctx, seeds.NFC, rng, log, drift);
     log.SB.push([afc, nfc, true]);
@@ -242,6 +242,17 @@
     return true;
   }
 
+  // ── two facts the plain simulator leaves out, OFF unless ctx.win / ctx.skew ──
+  /* Players on the winning team score more: win minus lose, in score spreads, 2006-25,
+   * 57,203 games by players at 6+ a game (playoff games agree, n 2,782). Measured
+   * 2026-12-27, PLAYOFF_LAB row 51. Only playoff-money.js turns them on: P(final) was no
+   * better with them, so the table keeps the plain worlds. */
+  const WIN_LIFT = { QB: 0.30, RB: 0.34, WR: 0.07, TE: 0.03 };
+  /* Real scores lean toward a few huge games: a standard lognormal shape (sigma .36,
+   * skew about +1.2, as in 2,797 real playoff games), mean 0 and sd 1. */
+  const SK = 0.36, SKV = Math.exp(SK * SK);
+  function skewZ(z) { return (Math.exp(SK * z) - Math.sqrt(SKV)) / Math.sqrt(SKV * (SKV - 1)); }
+
   // ── worlds ───────────────────────────────────────────────────────────────
   /* N simulated postseasons. scores[w * R * P + r * P + i] is player i's DK
    * points in round r of world w, 0 when his team did not play (eliminated or
@@ -275,11 +286,20 @@
             const L = ctx.teamChol[team];
             const e = ps.map(() => gauss(rng));
             const imp = gameImplied(ctx, team, opp);
+            // ctx.win: how far this result was from expected, for the winner's lift below.
+            let lift = 0;
+            if (ctx.win) {
+              const won = r === R - 1 ? br.champion === team : br[ROUNDS[r + 1]].some(x => x[0] === team || x[1] === team);
+              const ph = pHome(ctx, home, away, rnd === 'SB', br.drift);
+              lift = (won ? 1 : 0) - (team === home ? ph : 1 - ph);
+            }
             ps.forEach((p, i) => {
               if (!available(p, rnd, ctx) || !playing[w * P + p.idx]) return;
               let z = ctx.params.game_load[p.pos] * g;
               const Li = L[i];
               for (let k = 0; k <= i; k++) z += Li[k] * e[k];
+              if (lift) z += WIN_LIFT[p.pos] * lift;
+              if (ctx.skew) z = skewZ(z);
               const m = weekMean(ctx, p, imp);
               const s = weekSd(ctx, p.pos, m);
               scores[w * R * P + r * P + p.idx] = Math.max(floor, m + s * z);
@@ -572,7 +592,7 @@
   const api = {
     ROUNDS, build, simulateBracket, simulateWorlds, bestLineup, rosterScores,
     syntheticAdp, adpFromPool, botDraft, noiseAt, STACK_PICKS, STACK_MAX, stackBonus, roomStyles, survivorPools, contestPath, mulberry32, gauss, normCdf,
-    weekMean, weekSd, gameImplied, available, availOf, bestLineup,
+    weekMean, weekSd, gameImplied, available, availOf, bestLineup, pHome, WIN_LIFT, skewZ,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffSim = api;

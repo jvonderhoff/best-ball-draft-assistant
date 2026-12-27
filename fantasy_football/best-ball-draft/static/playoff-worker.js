@@ -17,10 +17,13 @@
  *   {type:'adp', adp}                       new ADP; the field is dropped
  *   {type:'buildField', format}             -> {field}; also kept here
  *   {type:'field', field}                   a field built by another worker
+ *   {type:'moneyPart', from, to}            -> {part}: prize-money tables for some worlds
+ *   {type:'moneyTables', parts}             every part; 'money' works from here on
+ *   {type:'money', format, board, contest, draft, avoid, include} -> {run}  (playoff-money.js)
  *   {type:'rec', format, board, avoid:[team], include:[idx], seed, only?:[idx]} -> {run}
  */
 'use strict';
-let ctx = null, worlds = null, adp = null, field = null;
+let ctx = null, worlds = null, adp = null, field = null, money = null;
 
 self.onmessage = e => {
   const m = e.data;
@@ -32,7 +35,7 @@ self.onmessage = e => {
       ctx = m.ctx; worlds = m.worlds; adp = m.adp; field = null;
       self.postMessage({ id: m.id });
     } else if (m.type === 'adp') {
-      adp = m.adp; field = null;
+      adp = m.adp; field = null; money = null;
       self.postMessage({ id: m.id });
     } else if (m.type === 'buildField') {
       field = PlayoffRec.buildField(ctx, worlds, adp, m.format);
@@ -40,6 +43,17 @@ self.onmessage = e => {
     } else if (m.type === 'field') {
       field = m.field;
       self.postMessage({ id: m.id });
+    } else if (m.type === 'moneyPart') {
+      money = money || PlayoffMoney.prepare(ctx, adp);
+      self.postMessage({ id: m.id, part: PlayoffMoney.buildPart(money, m.from, m.to) });
+    } else if (m.type === 'moneyTables') {
+      money = money || PlayoffMoney.prepare(ctx, adp);
+      PlayoffMoney.join(money, m.parts);
+      self.postMessage({ id: m.id });
+    } else if (m.type === 'money') {
+      const av = new Set(m.avoid || []);
+      self.postMessage({ id: m.id, run: PlayoffMoney.run(money, m.format, m.board, m.contest, m.draft, {
+        allow: av.size ? i => !av.has(ctx.players[i].team) : undefined, include: m.include }) });
     } else if (m.type === 'rec') {
       if (!field) throw new Error('no field in this worker');
       const av = new Set(m.avoid || []);
