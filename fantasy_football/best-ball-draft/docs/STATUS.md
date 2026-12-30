@@ -14,8 +14,8 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 ## 2026-12-30: ◇ light team on `/playoff`
 
 On the user's ask, after a review found their entries light on the Bills and Bears. The page
-marks the best row from a team their finished entries hold less of than opponents do, and
-says what he costs. Nothing re-ranks or queues him: following it always cost winnings
+labels every row from a team their finished entries hold less of than opponents do, and names
+the best one within 15% of the top row, with what he costs. Nothing re-ranks or queues him: following it always cost winnings
 (PLAYOFF_LAB row 52). At most two a team, and the likely bye teams share that limit.
 `PlayoffMine.lightTeams`, `PlayoffRec.lightPick`. When it shows, ◆ vary does not.
 

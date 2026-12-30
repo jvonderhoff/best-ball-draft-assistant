@@ -695,10 +695,14 @@
    * draft 199332927 held five 49ers and won round 1 in about 8% of simulations, so Bills on
    * top of 49ers would empty that week further. */
   const LIGHT_FLOOR = 0.85, LIGHT_HELD = 2;
-  function lightPick(results, key, players, light, mine, bye = {}) {
+  /* The light teams I can still add to in this draft. Every row from one is labelled. */
+  function lightOpen(light, mine, bye = {}) {
     const rests = t => (bye[t] || 0) >= 0.5;
     const resting = Object.keys(mine).filter(rests).reduce((a, t) => a + mine[t], 0);
-    const want = new Set(light.map(x => x.team).filter(t => (rests(t) ? resting : mine[t] || 0) < LIGHT_HELD));
+    return new Set(light.map(x => x.team).filter(t => (rests(t) ? resting : mine[t] || 0) < LIGHT_HELD));
+  }
+  function lightPick(results, key, players, light, mine, bye = {}) {
+    const want = lightOpen(light, mine, bye);
     if (!want.size || !results.length || want.has(players[results[0].idx].team)) return null;
     const top = Math.max(...results.map(r => r[key]));
     if (!(top > 0)) return null;
@@ -706,7 +710,7 @@
       .sort((a, b) => b[key] - a[key])[0] || null;
   }
 
-  const api = { lightPick, LIGHT_FLOOR, LIGHT_HELD, noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
+  const api = { lightPick, lightOpen, LIGHT_FLOOR, LIGHT_HELD, noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);
