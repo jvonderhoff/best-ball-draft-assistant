@@ -685,7 +685,28 @@
     return r && r !== results[0] ? r : null;
   }
 
-  const api = { noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
+  /* The best row from a team my entries are light on. A MARKER only: nothing re-ranks and
+   * nothing is queued, because taking him costs winnings. PLAYOFF_LAB row 52, 96 simulated
+   * Nickel drafts, up to two each from BUF and CHI: always taking a row worth 95%+ of the
+   * best -4% (1.6 se), 85%+ -19% (3.6 se), 75%+ -28% (4.5 se). Null when the row shown first
+   * is already from one, when I hold LIGHT_HELD from them, or below LIGHT_FLOOR.
+   * results: the rows in the order shown. light: PlayoffMine.lightTeams. mine: {team: held}.
+   * bye: {team: chance of the round 1 bye}. Likely bye teams share one limit of LIGHT_HELD:
+   * draft 199332927 held five 49ers and won round 1 in about 8% of simulations, so Bills on
+   * top of 49ers would empty that week further. */
+  const LIGHT_FLOOR = 0.85, LIGHT_HELD = 2;
+  function lightPick(results, key, players, light, mine, bye = {}) {
+    const rests = t => (bye[t] || 0) >= 0.5;
+    const resting = Object.keys(mine).filter(rests).reduce((a, t) => a + mine[t], 0);
+    const want = new Set(light.map(x => x.team).filter(t => (rests(t) ? resting : mine[t] || 0) < LIGHT_HELD));
+    if (!want.size || !results.length || want.has(players[results[0].idx].team)) return null;
+    const top = Math.max(...results.map(r => r[key]));
+    if (!(top > 0)) return null;
+    return results.filter(r => want.has(players[r.idx].team) && r[key] >= LIGHT_FLOOR * top)
+      .sort((a, b) => b[key] - a[key])[0] || null;
+  }
+
+  const api = { lightPick, LIGHT_FLOOR, LIGHT_HELD, noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);

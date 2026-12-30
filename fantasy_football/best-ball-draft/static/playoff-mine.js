@@ -48,5 +48,23 @@
     }
     return { teams, players };
   }
-  root.PlayoffMine = { SEATS, load, presetFor, rosters, exposure };
+  /* Teams my drafts are light on (the user, 2026-12-30: "help me add where I'm lightest"):
+   * at least LIGHT_SB to play in the Super Bowl, and under LIGHT_SHARE of the players per
+   * roster that the opponents in the same rooms hold. [{team, mine, room}], likeliest first.
+   * reach: the bracket's {team: {SB}}. Both limits are judgements. */
+  const LIGHT_SB = 0.10, LIGHT_SHARE = 0.75, LIGHT_MIN = 5;
+  function lightTeams(ctx, drafts, reach) {
+    if (drafts.length < LIGHT_MIN) return [];
+    const mine = {}, room = {};
+    for (const d of drafts) {
+      const { rs, me } = rosters(ctx, d);
+      rs.forEach((r, s) => { const n = s === me ? mine : room; for (const i of r) { const t = ctx.players[i].team; n[t] = (n[t] || 0) + 1; } });
+    }
+    const n = drafts.length;
+    return Object.keys(reach).filter(t => reach[t].SB >= LIGHT_SB)
+      .map(t => ({ team: t, mine: (mine[t] || 0) / n, room: (room[t] || 0) / n / (SEATS - 1) }))
+      .filter(x => x.mine < LIGHT_SHARE * x.room)
+      .sort((a, b) => reach[b.team].SB - reach[a.team].SB);
+  }
+  root.PlayoffMine = { SEATS, load, presetFor, rosters, exposure, lightTeams };
 })(typeof self !== 'undefined' ? self : this);

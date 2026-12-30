@@ -59,7 +59,7 @@
     /* Rows the model cannot tell from the top pick (markTies) vs rows it can. */
     .tie { display: inline-block; width: 12px; color: var(--muted); }
     tr.notie td { opacity: 0.6; }
-    .vary, .lean, .noreach { color: var(--accent); font-size: 0.8em; font-weight: 700; }
+    .vary, .lean, .noreach, .light { color: var(--accent); font-size: 0.8em; font-weight: 700; }
     .verdict { font-size: 1.05em; margin: 4px 0 6px; }
     .scroll { max-height: 420px; overflow-y: auto; }
     /* Seven columns do not fit a phone: the tables scroll inside their card
@@ -122,7 +122,7 @@
   /* Phones: ▲ and ● go under the name, so "vs best" stays on screen. */
 @media (max-width: 600px) {
   #recs td:first-child { white-space: normal; }
-  #recs td:first-child .lean, #recs td:first-child .noreach { display: block; margin-left: 36px; }
+  #recs td:first-child .lean, #recs td:first-child .noreach, #recs td:first-child .light { display: block; margin-left: 36px; }
   #recs th, #recs td { padding-left: 4px; padding-right: 4px; }
 }
 </style>
@@ -973,7 +973,12 @@ function renderRecs(out, f, ms, sv) {
   queueTop(byFinal, lean);
   const shown = PlayoffRec.stackFirst(byFinal, lean);
   if (calm && !shown.includes(calm)) shown.push(calm);
-  const vary = varyPick(shown);
+  // ◇ light team (the user, 2026-12-30): the best row from a team my entries are light on,
+  // with what he costs. Never moved up or queued (PlayoffRec.lightPick, PLAYOFF_LAB row 52).
+  const lightT = myLightTeams(), light = PlayoffRec.lightPick(PlayoffRec.stackFirst(live, lean), out.key, P, lightT, myTeams,
+    Object.fromEntries(lightT.concat(Object.keys(myTeams).map(team => ({ team }))).map(x => [x.team, teamOdds(x.team).bye])));
+  if (light && !shown.includes(light)) shown.push(light);
+  const vary = light ? null : varyPick(shown);
   const nTie = shown.filter(r => r.tie).length;
   // "vs best": the value the ≈ mark is computed on (markTies on out.key), as a share
   // of recommend()'s first row -- the review's "vs top" and Build around's number. Display only: the
@@ -996,6 +1001,7 @@ function renderRecs(out, f, ms, sv) {
   const nSimple = inSimple.filter(Boolean).length;
   if (lean) inSimple[0] = true;
   if (calm) inSimple[shown.indexOf(calm)] = true;
+  if (light) inSimple[shown.indexOf(light)] = true;
   const name = r => esc(P[r.idx].name);
   const near = live.slice(1).filter(r => r.tie).slice(0, 2).map(name);
   const verdict = !shown.length ? ''
@@ -1004,6 +1010,9 @@ function renderRecs(out, f, ms, sv) {
     : clear ? `<div class="msg simple-only verdict"><b>Take ${esc(P[shown[0].idx].name)}.</b> No other player is close.</div>`
     : `<div class="msg simple-only verdict"><b>${nSimple} about equal${nTie > nSimple ? ` (top ${nSimple} of ${nTie})` : ''}.</b> Their order is noise: any is a fair pick, so take one that fits your stacks.</div>`;
   const calmLine = calm ? `<div class="msg simple-only"><b>● To avoid a reach, take ${esc(P[calm.idx].name)}.</b> ${name(shown[0])} usually goes ${Math.round(S.adp[shown[0].idx] - nextPick())} picks from now; ${calm === live[0] ? `${name(calm)} ${evMode ? 'wins the most prize money' : 'has the best chance to reach the final'}` : `${name(calm)} is worth ${pct(share(calm) / share(shown[0]), 0)} of him`}.</div>` : '';
+  const lightOf = light && lightT.find(x => x.team === P[light.idx].team);
+  const lightWhy = light ? `you average ${lightOf.mine.toFixed(1)} ${lightOf.team} players per entry, opponents ${lightOf.room.toFixed(1)}` : '';
+  const lightLine = light ? `<div class="msg simple-only"><b>◇ To add ${esc(lightOf.team)}, take ${name(light)}.</b> ${light.tie ? 'He is about as good as the best row' : `He gives up ${pct(1 - share(light), 0)} of the best row's value`}; ${esc(lightWhy)}.</div>` : '';
   const rows = shown.map((r, k) => {
     const p = P[r.idx];
     const o = teamOdds(p.team);
@@ -1011,10 +1020,11 @@ function renderRecs(out, f, ms, sv) {
     const vb = vary && vary.r === r ? ` <span class="vary" title="${esc(vary.why)}">◆ vary</span>` : '';
     const lb = lean && lean.r === r ? ` <span class="lean" title="${esc(leanWhy(lean))}; worth ${pct(share(lean.r), 0)} of the best row">▲ stack</span>` : '';
     const cb = calm === r ? ` <span class="noreach" title="the best pick at most ${PlayoffRec.REACH_MAX} spots ahead of ADP; worth ${pct(share(r), 0)} of the best row">● no reach</span>` : '';
+    const gb = light === r ? ` <span class="light" title="${esc(lightWhy)}; worth ${pct(share(r), 0)} of the best row">◇ light team</span>` : '';
     const fill = fillsWk1(r.idx, wk);
     const nb = fill ? ` <span class="need" title="fills your empty wild-card-week ${fill} slot">wk1 ${fill}</span>` : '';
     return `<tr class="click${k === 0 ? ' top' : ''}${r.tie ? '' : ' notie'}${inSimple[k] ? '' : ' full'}" data-idx="${r.idx}">
-      <td>${tie}${posTag(p)}${esc(p.name)}${availTag(p)}${lb}${cb}${vb}${nb}</td><td>${teamChip(p.team, myTeams)}</td>
+      <td>${tie}${posTag(p)}${esc(p.name)}${availTag(p)}${lb}${cb}${gb}${vb}${nb}</td><td>${teamChip(p.team, myTeams)}</td>
       <td class="n">${S.adp[r.idx] ? S.adp[r.idx].toFixed(1) : '—'}</td>
       <td class="n${S.wc[r.idx] < 0.5 ? ' warn' : ''}">${pct(S.wc[r.idx], 0)}</td>
       <td class="n full${o.bye >= 0.3 ? ' warn' : ''}">${pct(o.bye, 0)}</td>${nextCell(r.idx)}
@@ -1027,7 +1037,7 @@ function renderRecs(out, f, ms, sv) {
   const steady = out.m >= REFINE_TO
     ? `Settled on ${out.m} simulated drafts.`
     : `Settling: ${out.m} of ${REFINE_TO} simulated drafts — the top rows can still move.`;
-  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}${calmLine}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
+  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}${calmLine}${lightLine}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
     <th class="n" title="P(he plays wild-card week): his team makes the playoffs without a bye, and he is playing">Wk1</th>
     <th class="n full" title="P(his team has a round-1 bye: zero in round 1)">Bye</th>
     <th class="n" title="P(he is still there at your next pick${sv ? ` (#${sv.next})` : ''}) if you pass now">Next</th>
@@ -1047,6 +1057,7 @@ function renderRecs(out, f, ms, sv) {
       : `No other row is within ${Math.round((1 - tieAt) * 100)}% of the best row's value.`}
     ${evMode ? (lean ? '<b>▲ stack</b>: the best pick also joins players you hold. Stacks get no extra push: they already count at what they win.' : '') : lean ? `<b>▲ stack</b>: the pick a ${Math.round(PlayoffRec.STACK_LEAN * 100)}%-per-teammate lean would take, shown first.${format().bothConf ? ` In this contest it also adds ${Math.round(PlayoffRec.BOTH_LEAN * 100)}% for growing the smaller of your AFC and NFC stacks, because only one team per conference reaches the Super Bowl.` : ''} It won more in simulated contests, for a slightly lower chance to reach the final; real postseasons are too few to prove it. The other rows are in order of value.` : ''}
     ${calm ? `<b>● no reach</b>: the best pick at most ${PlayoffRec.REACH_MAX} spots ahead of his ADP. It did not draft better teams than the top pick in simulated drafts, so take it if you prefer it.` : ''}
+    ${light ? `<b>◇ light team</b>: the best pick from a team your finished entries hold less of than your opponents do. Two is enough: always taking these cost 4% of winnings when about as good as the best row and 19% at ${Math.round(PlayoffRec.LIGHT_FLOOR * 100)}% of it, in simulated drafts.` : ''}
     ${vary ? `<b>◆ vary</b>: the tied pick your finished entries use least (${esc(vary.why)}); take it to keep entries from looking alike.` : ''}
     ${avoided().size ? `Avoiding ${esc([...avoided()].join(' '))}.` : ''}</div>`;
   for (const tr of $('recs').querySelectorAll('tr.click')) tr.onclick = () => draft(+tr.dataset.idx);
@@ -1078,6 +1089,11 @@ function stackTable(out, nextCell, myTeams) {
  * model's order. Null when there are no entries or the least-used IS the top
  * pick, so the badge only appears when it changes something. Why ties and not
  * the whole table: recommender-playoff.js, markTies. */
+// Teams my FINISHED drafts are light on; the draft being followed is left out, as in loadEntries.
+function myLightTeams() {
+  const ds = (Mine.drafts || []).filter(d => d.complete && String(d.draft_id) !== String(S.draftId || ''));
+  return PlayoffMine.lightTeams(S.ctx, ds, S.data.bracket.reach || {});
+}
 function varyPick(shown) {
   const e = Object.values(loadEntries());
   if (!e.length) return null;
