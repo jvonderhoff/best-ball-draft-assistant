@@ -13,7 +13,7 @@
  * completions 1, seed s is exactly the s-th completion the page ran before.
  *
  * Messages (each carries `id`, answered with the same `id`):
- *   {type:'init', scripts:[url, url], ctx, worlds, adp}
+ *   {type:'init', scripts:[url, url], ctx, worlds, adp, moneyWorlds}
  *   {type:'adp', adp}                       new ADP; the field is dropped
  *   {type:'buildField', format}             -> {field}; also kept here
  *   {type:'field', field}                   a field built by another worker
@@ -23,7 +23,7 @@
  *   {type:'rec', format, board, avoid:[team], include:[idx], seed, only?:[idx]} -> {run}
  */
 'use strict';
-let ctx = null, worlds = null, adp = null, field = null, money = null;
+let ctx = null, worlds = null, adp = null, field = null, money = null, moneyWorlds;
 
 self.onmessage = e => {
   const m = e.data;
@@ -32,7 +32,7 @@ self.onmessage = e => {
       // Versioned URLs from the page, so a deploy cannot pair a new page with an
       // old cached simulator (app.py, asset()).
       importScripts(...m.scripts);
-      ctx = m.ctx; worlds = m.worlds; adp = m.adp; field = null;
+      ctx = m.ctx; worlds = m.worlds; adp = m.adp; field = null; moneyWorlds = m.moneyWorlds;
       self.postMessage({ id: m.id });
     } else if (m.type === 'adp') {
       adp = m.adp; field = null; money = null;
@@ -44,10 +44,10 @@ self.onmessage = e => {
       field = m.field;
       self.postMessage({ id: m.id });
     } else if (m.type === 'moneyPart') {
-      money = money || PlayoffMoney.prepare(ctx, adp);
+      money = money || PlayoffMoney.prepare(ctx, adp, moneyWorlds);
       self.postMessage({ id: m.id, part: PlayoffMoney.buildPart(money, m.from, m.to) });
     } else if (m.type === 'moneyTables') {
-      money = money || PlayoffMoney.prepare(ctx, adp);
+      money = money || PlayoffMoney.prepare(ctx, adp, moneyWorlds);
       PlayoffMoney.join(money, m.parts);
       self.postMessage({ id: m.id });
     } else if (m.type === 'money') {

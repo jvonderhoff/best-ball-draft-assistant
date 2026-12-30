@@ -19,6 +19,10 @@
   const Sim = node ? require('./playoff-sim.js') : root.PlayoffSim;
   const Rec = node ? require('./recommender-playoff.js') : root.PlayoffRec;
 
+  /* Postseasons behind the table. Four times as many won 19-20% more Nickel money in two
+   * sets of 64 simulated drafts (3.4 and 3.5 se, PLAYOFF_LAB row 54): with 1,000 a lucky set
+   * lifts late players. They take 4x the time and memory, so a phone keeps WORLDS. */
+  const WORLDS_BIG = 4000;
   const WORLDS = 1000, SB_DRAWS = 8, BOARDS = 4000, BINS = 230, SEATS = 6, ROUNDS = 12;
   /* Rows within 5% of the best are "about as good": on 48 more simulated drafts they beat
    * the top row 25-50% of the time, rows at 88-95% about 11% (96 picks, 2026-12-27). */
@@ -152,12 +156,12 @@
 
   // ── set-up, once per ADP ─────────────────────────────────────────────────────
   /* The postseasons and the lists every pick needs. Same in every worker (fixed seeds). */
-  function prepare(ctx0, adp) {
+  function prepare(ctx0, adp, W = WORLDS) {
     const ctx = { ...ctx0, win: 1, skew: 1 }, P = ctx.players, code = Uint8Array.from(P, p => ({ QB: 0, RB: 1, WR: 2, TE: 3 })[p.pos]);
     const pool = P.map((p, i) => i).filter(i => adp[i] > 0).sort((a, b) => adp[a] - adp[b]);
-    const worlds = Sim.simulateWorlds(ctx, WORLDS, 1), sb = new Float32Array(WORLDS * SB_DRAWS * P.length);
-    for (let w = 0; w < WORLDS; w++) superBowls(ctx, worlds, w, sb, w * SB_DRAWS * P.length);
-    return { ctx, P, code, pool, adp, conf: ctx.conf, worlds, sb, tables: null, noise: new Map() };
+    const worlds = Sim.simulateWorlds(ctx, W, 1), sb = new Float32Array(W * SB_DRAWS * P.length);
+    for (let w = 0; w < W; w++) superBowls(ctx, worlds, w, sb, w * SB_DRAWS * P.length);
+    return { W, ctx, P, code, pool, adp, conf: ctx.conf, worlds, sb, tables: null, noise: new Map() };
   }
   /* Lookup tables for worlds [from, to): beat[r] = P(win a round r+2 group | my score),
    * prize[contest] = expected prize | my score in one replay of the Super Bowl. */
@@ -210,16 +214,16 @@
   }
   function join(M, parts) {
     M.tables = parts.slice().sort((a, b) => a.from - b.from);
-    M.part = new Uint8Array(WORLDS);
+    M.part = new Uint8Array(M.W);
     M.tables.forEach((t, k) => M.part.fill(k, t.from, t.to));
   }
 
   // ── a pick ───────────────────────────────────────────────────────────────────
   function value(M, mine, pod, contest) {
-    const { code, worlds, sb } = M, n = M.P.length, sc = worlds.scores, { r2, r3 } = PRIZES[contest];
+    const { code, worlds, sb, W } = M, n = M.P.length, sc = worlds.scores, { r2, r3 } = PRIZES[contest];
     let ev = 0;
     const pR = [0, 0, 0];
-    for (let w = 0; w < WORLDS; w++) {
+    for (let w = 0; w < W; w++) {
       const off = w * worlds.R * n, x = lineup(code, mine, sc, off);
       let ties = 1, lost = false;
       for (const r of pod) { const y = lineup(code, r, sc, off); if (y > x) { lost = true; break; } if (y === x) ties++; }
@@ -234,7 +238,7 @@
       for (let k = 0; k < SB_DRAWS; k++) pay += T.prize[contest][(j * SB_DRAWS + k) * BINS + bin(lineup(code, mine, sb, (w * SB_DRAWS + k) * n))];
       ev += p3 * pay / SB_DRAWS;
     }
-    return { pR: pR.map(x => x / WORLDS), pFinal: pR[2] / WORLDS, pWin: 0, ev: ev / WORLDS };
+    return { pR: pR.map(x => x / W), pFinal: pR[2] / W, pWin: 0, ev: ev / W };
   }
   /* Every candidate's prize money in simulated draft number `draft` (0, 1, ...). The rest
    * of the draft reacts to each candidate with the same random numbers, so candidates are
@@ -267,6 +271,6 @@
     });
     return { key: 'ev', m: 1, results };
   }
-  const api = { WORLDS, BOARDS, SB_DRAWS, PRIZES, STEER, prepare, buildPart, join, run, TIE, payer, styles, roomPick };
+  const api = { WORLDS, WORLDS_BIG, BOARDS, SB_DRAWS, PRIZES, STEER, prepare, buildPart, join, run, TIE, payer, styles, roomPick };
   if (node) module.exports = api; else root.PlayoffMoney = api;
 })(typeof window !== 'undefined' ? window : globalThis);

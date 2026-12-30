@@ -240,9 +240,11 @@ const nextTick = () => new Promise(r => setTimeout(r, 30));
  * in static/playoff-worker.js, with the same seeds and so the same numbers.
  * Any worker failure turns the pool off and the page computes as before. */
 const Pool = { ws: [], jobs: [], cbs: new Map(), seq: 0, ok: false, ready: null };
+// Prize-money postseasons: more on a computer, where the memory is there (PlayoffMoney.WORLDS_BIG).
+const MONEY_WORLDS = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) < 8 ? PlayoffMoney.WORLDS : PlayoffMoney.WORLDS_BIG;
 function poolStart() {
   if (typeof Worker === 'undefined') return;
-  // One per spare core, at most 6: each holds its own ~25 MB of worlds and field, and ~55 MB for prize money.
+  // One per spare core, at most 6: each holds its own ~25 MB of worlds and field, and ~55 MB for prize money (~200 MB on a computer).
   const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
   const scripts = [...document.querySelectorAll('script[src]')].map(x => x.src)
     .filter(u => /\/(playoff-sim|recommender-playoff|playoff-money)\.js/.test(u));
@@ -255,7 +257,7 @@ function poolStart() {
     }
   } catch (err) { Pool.ws.forEach(w => w.terminate()); Pool.ws = []; return; }
   Pool.ok = true;
-  Pool.ready = Promise.all(Pool.ws.map(w => poolCall(w, { type: 'init', scripts, ctx: S.ctx, worlds: S.worlds, adp: S.adp })));
+  Pool.ready = Promise.all(Pool.ws.map(w => poolCall(w, { type: 'init', scripts, ctx: S.ctx, worlds: S.worlds, adp: S.adp, moneyWorlds: MONEY_WORLDS })));
   Pool.ready.catch(err => poolFail(String(err)));
 }
 function poolCall(w, msg) {
@@ -567,7 +569,7 @@ function ensureMoney() {
   const p = S.moneyP = (async () => {
     try {
       await Pool.ready;
-      const n = Pool.ws.length, cut = k => Math.round(PlayoffMoney.WORLDS * k / n);
+      const n = Pool.ws.length, cut = k => Math.round(MONEY_WORLDS * k / n);
       const parts = (await Promise.all(Pool.ws.map((w, k) => poolCall(w, { type: 'moneyPart', from: cut(k), to: cut(k + 1) })))).map(d => d.part);
       if (S.moneyP !== p) return;                          // the ADP changed meanwhile
       await Promise.all(Pool.ws.map(w => poolCall(w, { type: 'moneyTables', parts })));
