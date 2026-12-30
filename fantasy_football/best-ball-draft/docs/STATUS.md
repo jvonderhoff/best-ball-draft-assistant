@@ -11,6 +11,18 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-12-30: ⚠ no reliable QB, and "Too much, not enough"
+
+The user followed `/playoff` and ended with Drake Maye (Out) as the only real QB. The page
+valued him as healthy. Three changes: QB chances set by hand where the depth chart cannot
+settle the job (projections `season_over.json`, `qb_january`; `availOf` does not discount those
+again); a warning above the table when no reliable QB is held and few will last
+(`PlayoffRec.qbWatch`), which never re-ranks (PLAYOFF_LAB row 53); and a card on
+`/playoff/teams` listing the teams the user holds too much and not enough of
+(`PlayoffMine.balance`), by the same rule as the ◇ label.
+
+---
+
 ## 2026-12-30: ◇ light team on `/playoff`
 
 On the user's ask, after a review found their entries light on the Bills and Bears. The page

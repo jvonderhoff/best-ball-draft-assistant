@@ -53,18 +53,39 @@
    * roster that the opponents in the same rooms hold. [{team, mine, room}], likeliest first.
    * reach: the bracket's {team: {SB}}. Both limits are judgements. */
   const LIGHT_SB = 0.10, LIGHT_SHARE = 0.75, LIGHT_MIN = 5;
-  function lightTeams(ctx, drafts, reach) {
-    if (drafts.length < LIGHT_MIN) return [];
-    const mine = {}, room = {};
+  function perTeam(ctx, drafts) {
+    const mine = {}, room = {}, n = drafts.length;
     for (const d of drafts) {
       const { rs, me } = rosters(ctx, d);
-      rs.forEach((r, s) => { const n = s === me ? mine : room; for (const i of r) { const t = ctx.players[i].team; n[t] = (n[t] || 0) + 1; } });
+      rs.forEach((r, s) => { const c = s === me ? mine : room; for (const i of r) { const t = ctx.players[i].team; c[t] = (c[t] || 0) + 1; } });
     }
-    const n = drafts.length;
-    return Object.keys(reach).filter(t => reach[t].SB >= LIGHT_SB)
-      .map(t => ({ team: t, mine: (mine[t] || 0) / n, room: (room[t] || 0) / n / (SEATS - 1) }))
-      .filter(x => x.mine < LIGHT_SHARE * x.room)
-      .sort((a, b) => reach[b.team].SB - reach[a.team].SB);
+    return Object.keys({ ...mine, ...room })
+      .map(t => ({ team: t, mine: (mine[t] || 0) / n, room: (room[t] || 0) / n / (SEATS - 1) }));
   }
-  root.PlayoffMine = { SEATS, load, presetFor, rosters, exposure, lightTeams };
+  const isLight = (x, reach) => (reach[x.team] || {}).SB >= LIGHT_SB && x.mine < LIGHT_SHARE * x.room;
+  const bySB = reach => (a, b) => ((reach[b.team] || {}).SB || 0) - ((reach[a.team] || {}).SB || 0);
+  function lightTeams(ctx, drafts, reach) {
+    if (drafts.length < LIGHT_MIN) return [];
+    return perTeam(ctx, drafts).filter(x => isLight(x, reach)).sort(bySB(reach));
+  }
+  /* Every team as too much, not enough or about right, for /playoff/teams (the user,
+   * 2026-12-30: "easy way for me to see which teams I've drafted to much and which teams not
+   * enough"). Not enough is exactly the ◇ light team rule. Too much is HEAVY_SHARE times the
+   * opponents' players and at least HEAVY_MORE more per draft. few: also under the
+   * opponents, but unlikely to reach the Super Bowl. The limits are judgements. */
+  const HEAVY_SHARE = 1 / LIGHT_SHARE, HEAVY_MORE = 0.3;
+  function balance(ctx, drafts, reach) {
+    if (drafts.length < LIGHT_MIN) return null;
+    const out = { heavy: [], light: [], even: [], few: [] };
+    for (const x of perTeam(ctx, drafts)) {
+      const k = isLight(x, reach) ? 'light'
+        : x.mine >= HEAVY_SHARE * x.room && x.mine - x.room >= HEAVY_MORE ? 'heavy'
+        : x.mine < LIGHT_SHARE * x.room ? 'few' : 'even';
+      out[k].push(x);
+    }
+    out.heavy.sort((a, b) => (b.mine - b.room) - (a.mine - a.room));
+    for (const k of ['light', 'even', 'few']) out[k].sort(bySB(reach));
+    return out;
+  }
+  root.PlayoffMine = { SEATS, load, presetFor, rosters, exposure, lightTeams, balance };
 })(typeof self !== 'undefined' ? self : this);

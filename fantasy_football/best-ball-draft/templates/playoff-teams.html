@@ -36,6 +36,13 @@
     .pos.QB { color: var(--QB); } .pos.RB { color: var(--RB); } .pos.WR { color: var(--WR); } .pos.TE { color: var(--TE); }
     .stacks { margin-top: 6px; }
     .msg { color: var(--muted); padding: 6px 0; }
+    .bal { width: 100%; border-collapse: collapse; margin: 2px 0 10px; font-variant-numeric: tabular-nums; }
+    .bal th { color: var(--muted); font-weight: 400; text-align: right; padding: 3px 4px; }
+    .bal td { text-align: right; padding: 4px; border-top: 1px solid var(--row-border); }
+    .bal th:first-child, .bal td:first-child { text-align: left; }
+    .bal td:first-child { font-weight: 700; }
+    .bal caption { text-align: left; font-weight: 700; padding: 2px 0; }
+    .bal caption.heavy { color: var(--orange); } .bal caption.light { color: var(--accent); }
   </style>
 </head>
 <body>
@@ -52,6 +59,10 @@
       <select id="preset"></select></label>
     <button id="refreshBtn">Refresh</button>
     <button id="scoreBtn" hidden>Score</button>
+  </div>
+  <div class="card" id="balCard" hidden>
+    <h2>Too much, not enough <small id="balMeta"></small></h2>
+    <div id="balance"></div>
   </div>
   <div class="card" id="expCard" hidden>
     <h2>Exposure <small id="expMeta"></small></h2>
@@ -84,6 +95,7 @@ async function load() {
   const data = await r.json();
   if (!r.ok) { $('list').innerHTML = `<span class="bad">No playoff inputs.</span> ${esc(data.error)}`; return; }
   S.ctx = PlayoffSim.build(data.bracket, data.players);
+  S.reach = data.bracket.reach || {};
   await loadDrafts();
   $('list').textContent = S.drafts && S.drafts.length ? 'Simulating postseasons to score them…' : $('list').textContent;
   await nextTick();
@@ -123,8 +135,26 @@ async function score() {
   } finally { S.scoring = false; render(); }
 }
 
+/* Players per finished draft against the opponents in the same rooms (PlayoffMine.balance,
+ * the same counts as the ◇ light team label on /playoff). */
+function renderBalance(ds) {
+  const done = ds.filter(d => d.complete), b = PlayoffMine.balance(S.ctx, done, S.reach);
+  $('balCard').hidden = !b;
+  if (!b) return;
+  $('balMeta').textContent = `players per team, ${done.length} finished drafts`;
+  const sb = t => pct((S.reach[t] || {}).SB || 0, 0);
+  const table = (k, title, rows) => `<table class="bal"><caption class="${k}">${title}</caption>`
+    + (rows.length ? '<tr><th>Team</th><th>You</th><th>Opponents</th><th>In Super Bowl</th></tr>' : '')
+    + (rows.map(x => `<tr><td>${esc(x.team)}</td><td>${x.mine.toFixed(1)}</td><td>${x.room.toFixed(1)}</td><td>${sb(x.team)}</td></tr>`).join('')
+      || '<tr><td class="k">None</td></tr>') + '</table>';
+  const line = (title, rows) => rows.length ? `<div><b>${title}</b> <span class="k">${rows.map(x => esc(x.team)).join(', ')}</span></div>` : '';
+  $('balance').innerHTML = table('light', 'Not enough', b.light) + table('heavy', 'Too much', b.heavy)
+    + line('About right', b.even) + line('Few, but unlikely to reach the Super Bowl', b.few)
+    + '<div class="k" style="margin-top:6px">Compared with the opponents in your own rooms.</div>';
+}
 function render() {
   if (!S.ctx) return;
+  renderBalance(S.drafts || []);
   const ds = S.drafts || [];
   if (S.err && !ds.length) { $('list').innerHTML = `<span class="bad">Could not load your drafts:</span> ${esc(S.err)}`; return; }
   if (!ds.length) {

@@ -710,7 +710,23 @@
       .sort((a, b) => b[key] - a[key])[0] || null;
   }
 
-  const api = { lightPick, lightOpen, LIGHT_FLOOR, LIGHT_HELD, noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
+  /* The "no healthy QB yet" warning (the user, 2026-12-30: "I followed the tool entire time and
+   * now I don't have a QB except Drake maye"). A reliable QB is likely to play in January on a
+   * team likely to be there. Null once I hold one, or while QB_FEW or more should still be
+   * there at my next pick. A warning, never a rule: forcing one from round 7 cost 5% of Nickel
+   * winnings (1.5 se) in 64 simulated drafts, PLAYOFF_LAB row 53.
+   * make: team -> P(makes the playoffs). left: idx -> P(there at my next pick), or null. */
+  const QB_PLAYS = 0.7, QB_IN = 0.7, QB_PPG = 12, QB_FEW = 3;
+  function qbWatch(players, adp, roster, taken, make, left) {
+    const ok = i => { const p = players[i]; return p.pos === 'QB' && p.avail >= QB_PLAYS && p.dk_ppg >= QB_PPG && make(p.team) >= QB_IN; };
+    if (roster.some(ok)) return null;
+    const gone = new Set(taken);
+    const open = players.map((_, i) => i).filter(i => !gone.has(i) && adp[i] > 0 && ok(i)).sort((a, b) => adp[a] - adp[b]);
+    const expect = left ? open.reduce((a, i) => a + left[i], 0) : 0;
+    return expect >= QB_FEW ? null : { open, expect, held: roster.filter(i => players[i].pos === 'QB') };
+  }
+
+  const api = { qbWatch, lightPick, lightOpen, LIGHT_FLOOR, LIGHT_HELD, noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);

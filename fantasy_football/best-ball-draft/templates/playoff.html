@@ -1013,6 +1013,12 @@ function renderRecs(out, f, ms, sv) {
   const calmLine = calm ? `<div class="msg simple-only"><b>● To avoid a reach, take ${esc(P[calm.idx].name)}.</b> ${name(shown[0])} usually goes ${Math.round(S.adp[shown[0].idx] - nextPick())} picks from now; ${calm === live[0] ? `${name(calm)} ${evMode ? 'wins the most prize money' : 'has the best chance to reach the final'}` : `${name(calm)} is worth ${pct(share(calm) / share(shown[0]), 0)} of him`}.</div>` : '';
   const lightWhy = t => { const x = lightT.find(y => y.team === t); return `you average ${x.mine.toFixed(1)} ${t} players per entry, opponents ${x.room.toFixed(1)}`; };
   const lightLine = light ? `<div class="msg simple-only"><b>◇ To add ${esc(P[light.idx].team)}, take ${name(light)}.</b> ${light.tie ? 'He is about as good as the best row' : `He gives up ${pct(1 - share(light), 0)} of the best row's value`}; ${esc(lightWhy(P[light.idx].team))}.</div>` : '';
+  // The QB warning (PlayoffRec.qbWatch): said above the table, never a change to the order.
+  const qw = PlayoffRec.qbWatch(P, S.adp, rosters()[S.mySeat], S.picks.map(p => p.idx), t => teamOdds(t).make, sv && sv.left);
+  const qbHeld = qw && qw.held.length ? `Your only QB${qw.held.length > 1 ? 's' : ''}, ${qw.held.map(i => esc(P[i].name)).join(' and ')}, may not play in January.` : 'You have no QB.';
+  const qbLine = !qw ? '' : `<div class="msg simple-only"><span class="warn">⚠ ${qbHeld}</span> ${qw.open.length
+    ? `Reliable ones left${sv ? ', and the chance each lasts to your next pick' : ''}: ${qw.open.slice(0, 4).map(i => esc(P[i].name) + (sv ? ` ${pct(sv.left[i], 0)}` : '')).join(', ')}.`
+    : 'No reliable one is left, so take a second QB who might play.'}</div>`;
   const rows = shown.map((r, k) => {
     const p = P[r.idx];
     const o = teamOdds(p.team);
@@ -1037,7 +1043,7 @@ function renderRecs(out, f, ms, sv) {
   const steady = out.m >= REFINE_TO
     ? `Settled on ${out.m} simulated drafts.`
     : `Settling: ${out.m} of ${REFINE_TO} simulated drafts — the top rows can still move.`;
-  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}${calmLine}${lightLine}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
+  $('recs').innerHTML = `<div class="refine">${steady}</div>${verdict}${qbLine}${calmLine}${lightLine}<table><tr><th>Player</th><th>Team</th><th class="n">ADP</th>
     <th class="n" title="P(he plays wild-card week): his team makes the playoffs without a bye, and he is playing">Wk1</th>
     <th class="n full" title="P(his team has a round-1 bye: zero in round 1)">Bye</th>
     <th class="n" title="P(he is still there at your next pick${sv ? ` (#${sv.next})` : ''}) if you pass now">Next</th>

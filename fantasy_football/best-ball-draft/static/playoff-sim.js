@@ -44,7 +44,7 @@
   function availOf(p, params, seasonSim) {
     // Whoever has a status is at the export's full rate, so this never counts an injury twice.
     if (!seasonSim || !p.avail || !RULED_OUT.has(p.injury_status)) return p.avail;
-    if (EXPECTED_BACK.has(p.gsis_id)) return p.avail;
+    if (EXPECTED_BACK.has(p.gsis_id) || p.avail_by_hand) return p.avail;   // by hand: projections season_over.json, qb_january
     return p.avail * (params.out_ratio ?? OUT_RATIO);
   }
 
