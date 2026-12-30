@@ -11,6 +11,15 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2026-12-30: `/playoff` shows one pick, and covers a one-team position
+
+By prize money the first row is now the one to take, marked ▶, with the reason above the
+table (`PlayoffRec.pickFirst`). It is the best row, unless a row within 10% covers a position
+where all of mine are from one team (from round 9), or the best row's team will probably miss
+the playoffs. No other row is marked ≈. PLAYOFF_LAB rows 55-57.
+
+---
+
 ## 2026-12-30: ⚠ no reliable QB, and "Too much, not enough"
 
 The user followed `/playoff` and ended with Drake Maye (Out) as the only real QB. The page

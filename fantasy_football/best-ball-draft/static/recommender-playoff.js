@@ -726,7 +726,31 @@
     return expect >= QB_FEW ? null : { open, expect, held: roster.filter(i => players[i].pos === 'QB') };
   }
 
-  const api = { qbWatch, lightPick, lightOpen, LIGHT_FLOOR, LIGHT_HELD, noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
+  /* The one row to take, by prize money (the user, 2026-12-30: "the top recommendation should
+   * be the top one"). The best row, unless a row within NEAR of it does one of two things:
+   * COVER, from round COVER_FROM: all I hold at a position are from one team (or I hold none
+   * there), and he plays there for another likely playoff team.
+   * LONG SHOT: the best row's team is under LONG_IN to make the playoffs, and he is likely to
+   * play for one that will. Such a row can be first on a few lucky postseasons: Jayden Daniels,
+   * WAS, led at pick 69 and was 8th to 10th of 10 in eight fresh sets of 4,000.
+   * PLAYOFF_LAB rows 55-57. Choosing the near row that reaches the final most often was
+   * tested too and is NOT used: it lost on the second set of drafts.
+   * results: by prize money. roster: my indexes. make: team -> P(makes the playoffs).
+   * Returns { results (the pick first, the rest as they were), cover: {pos, team, n} | null }. */
+  const NEAR = 0.9, COVER_FROM = 9, LIKELY = 0.7, LONG_IN = 0.5;
+  function pickFirst(results, players, roster, make) {
+    if (!results.length) return { results, cover: null };
+    const team = x => players[x.idx].team, top = results[0], held = {};
+    const near = results.filter(x => x.ev >= NEAR * top.ev && players[x.idx].avail >= LIKELY && make(team(x)) >= LIKELY);
+    for (const i of roster) (held[players[i].pos] = held[players[i].pos] || []).push(players[i].team);
+    const covers = x => { const h = held[players[x.idx].pos] || []; return new Set(h).size <= 1 && h[0] !== team(x); };
+    const fill = roster.length + 1 >= COVER_FROM ? near.find(covers) : null;
+    const pick = fill || (make(team(top)) < LONG_IN && near[0]) || top;
+    const pos = players[pick.idx].pos, h = held[pos] || [];
+    return { results: [pick, ...results.filter(x => x !== pick)], cover: fill ? { pos, team: h[0] || null, n: h.length } : null };
+  }
+
+  const api = { pickFirst, qbWatch, lightPick, lightOpen, LIGHT_FLOOR, LIGHT_HELD, noReach, REACH_MAX, stackLean, stackFirst, STACK_LEAN, BOTH_LEAN, PRESETS, CAPS, MAX_POS, canTake, wcPlay, wk1Lineup, rosterCheck, rosterRule, TIE_RATIO, markTies, mergeRuns, survival, CONF_MAX, WC_MIN, parsePayouts, buildField, contestValue, completeBoard, recommend, recommendFocused, seatOfPick, conflicts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlayoffRec = api;
 })(typeof window !== 'undefined' ? window : globalThis);

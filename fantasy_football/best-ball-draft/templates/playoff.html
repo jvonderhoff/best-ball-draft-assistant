@@ -668,14 +668,17 @@ function earlyRows(pick) {
   const e = S.early;
   if (!S.draftId || !e || e.key !== earlyKey(pick)) return null;
   const P = S.ctx.players, taken = new Set(S.picks.map(p => p.idx));
-  const rows = e.out.results.filter(r => !taken.has(r.idx) && teamOdds(P[r.idx].team).make > 0);
-  if (!rows.length) return null;
+  const alive = e.out.results.filter(r => !taken.has(r.idx) && teamOdds(P[r.idx].team).make > 0);
+  if (!alive.length) return null;
+  const rows = e.out.key === 'ev' ? topPick(alive).results : alive;
   const lean = stackRow(rows, e.out.key);
   return { rows, key: e.out.key, m: e.out.m, left: e.left, lean,
     calm: PlayoffRec.noReach(PlayoffRec.stackFirst(rows, lean), S.adp, pick) };
 }
 // The both-conferences lean (PLAYOFF_LAB row 50) runs only in the contests it won in.
 const leanConf = () => (format().bothConf ? S.ctx.conf : undefined);
+// By prize money the first row is the one to take (PlayoffRec.pickFirst).
+const topPick = rows => PlayoffRec.pickFirst(rows, S.ctx.players, rosters()[S.mySeat], t => teamOdds(t).make);
 // By prize money there is no lean: stacks already count at what they win. ▲ then only
 // says that the best row joins players I hold.
 function stackRow(rows, key) {
@@ -691,7 +694,7 @@ function leanWhy(lean) {
   return lean.held ? `He grows your ${c} stack (you hold ${lean.held} from ${t})` : `He starts your ${c} side`;
 }
 function renderEarly(e, away) {
-  const P = S.ctx.players, mine = myTeamCounts(), best = e.rows[0];
+  const P = S.ctx.players, mine = myTeamCounts(), best = e.rows.reduce((a, r) => (r[e.key] > a[e.key] ? r : a));
   const shown = PlayoffRec.stackFirst(e.rows.slice(0, EARLY_ROWS), e.lean);
   if (e.calm && !shown.includes(e.calm)) shown.push(e.calm);
   const here = r => (away && e.left ? e.left[r.idx] : null);
@@ -961,7 +964,8 @@ function renderRecs(out, f, ms, sv) {
   // after Ashton Jeanty, LV, sat ≈ the top at pick 66). Late in a draft every row is
   // within noise, so the model can't push a 0-game player down; he still costs a roster
   // spot for nothing. Display only: recommend()'s order and ≈ marks are untouched.
-  const live = out.results.filter(r => teamOdds(P[r.idx].team).make > 0);
+  const alive = out.results.filter(r => teamOdds(P[r.idx].team).make > 0);
+  const first = evMode ? topPick(alive) : null, live = first ? first.results : alive;
   const nDead = out.results.length - live.length;
   const byFinal = live.slice(0, 12);
   // ▲ stack (the user, 2026-12-24): the row a small lean toward teams I hold would take
@@ -1007,8 +1011,12 @@ function renderRecs(out, f, ms, sv) {
   if (light) inSimple[shown.indexOf(light)] = true;
   const name = r => esc(P[r.idx].name);
   const near = live.slice(1).filter(r => r.tie).slice(0, 2).map(name);
+  const cov = first && first.cover;
+  const coverWhy = !cov ? '' : cov.n ? `${cov.n === 1 ? `Your only ${cov.pos} is` : `${cov.n === 2 ? 'Both' : `All ${cov.n}`} of your ${cov.pos}s are`} from ${esc(cov.team)}, so he covers you if ${esc(cov.team)} is out or on a bye`
+    : `You have no ${cov.pos} yet`;
+  const next = live.slice(1).find(r => teamOdds(P[r.idx].team).make >= 0.5);
   const verdict = !shown.length ? ''
-    : evMode ? `<div class="msg simple-only verdict"><b>Take ${name(live[0])}${lean ? ' ▲' : ''}.</b> He wins the most prize money in simulated contests${lean ? `, and you hold ${lean.held} from ${esc(P[lean.r.idx].team)}` : ''}. ${near.length ? `${near.join(' and ')} ${near.length > 1 ? 'are' : 'is'} about as good.` : 'No other player is close.'}</div>`
+    : evMode ? `<div class="msg simple-only verdict"><b>Take ${name(live[0]).replace(/\.$/, '')}${lean ? ' ▲' : ''}.</b> ${coverWhy || (live[0] === alive[0] ? 'He wins the most prize money in simulated contests' : `He is close to the most prize money, and ${name(alive[0])}'s team will probably miss the playoffs`)}${lean ? `, and you hold ${lean.held} from ${esc(P[lean.r.idx].team)}` : ''}. ${next ? `Next best: ${name(next).replace(/\.$/, '')}.` : ''}</div>`
     : lean ? `<div class="msg simple-only verdict"><b>Take ${name(lean.r)} ▲.</b> ${esc(leanWhy(lean))}, and ${lean.both ? 'a stack in each conference' : 'stacks'} won more in simulated contests. ${name(live[0])} has the best chance to reach the final; ${name(lean.r)} is worth ${pct(share(lean.r), 0)} of him.</div>`
     : clear ? `<div class="msg simple-only verdict"><b>Take ${esc(P[shown[0].idx].name)}.</b> No other player is close.</div>`
     : `<div class="msg simple-only verdict"><b>${nSimple} about equal${nTie > nSimple ? ` (top ${nSimple} of ${nTie})` : ''}.</b> Their order is noise: any is a fair pick, so take one that fits your stacks.</div>`;
@@ -1024,14 +1032,14 @@ function renderRecs(out, f, ms, sv) {
   const rows = shown.map((r, k) => {
     const p = P[r.idx];
     const o = teamOdds(p.team);
-    const tie = r.tie ? '<span class="tie" title="Within the simulator\'s noise of the best row">≈</span>' : '<span class="tie"></span>';
+    const tie = evMode ? `<span class="tie"${k ? '' : ' title="The one to take"'}>${k ? '' : '▶'}</span>` : r.tie ? '<span class="tie" title="Within the simulator\'s noise of the best row">≈</span>' : '<span class="tie"></span>';
     const vb = vary && vary.r === r ? ` <span class="vary" title="${esc(vary.why)}">◆ vary</span>` : '';
     const lb = lean && lean.r === r ? ` <span class="lean" title="${esc(leanWhy(lean))}; worth ${pct(share(lean.r), 0)} of the best row">▲ stack</span>` : '';
     const cb = calm === r ? ` <span class="noreach" title="the best pick at most ${PlayoffRec.REACH_MAX} spots ahead of ADP; worth ${pct(share(r), 0)} of the best row">● no reach</span>` : '';
     const gb = lightSet.has(p.team) ? ` <span class="light" title="${esc(lightWhy(p.team))}; worth ${pct(share(r), 0)} of the best row">◇ light team</span>` : '';
     const fill = fillsWk1(r.idx, wk);
     const nb = fill ? ` <span class="need" title="fills your empty wild-card-week ${fill} slot">wk1 ${fill}</span>` : '';
-    return `<tr class="click${k === 0 ? ' top' : ''}${r.tie ? '' : ' notie'}${inSimple[k] ? '' : ' full'}" data-idx="${r.idx}">
+    return `<tr class="click${k === 0 ? ' top' : ''}${(evMode ? k === 0 : r.tie) ? '' : ' notie'}${inSimple[k] ? '' : ' full'}" data-idx="${r.idx}">
       <td>${tie}${posTag(p)}${esc(p.name)}${availTag(p)}${lb}${cb}${gb}${vb}${nb}</td><td>${teamChip(p.team, myTeams)}</td>
       <td class="n">${S.adp[r.idx] ? S.adp[r.idx].toFixed(1) : '—'}</td>
       <td class="n${S.wc[r.idx] < 0.5 ? ' warn' : ''}">${pct(S.wc[r.idx], 0)}</td>
@@ -1061,7 +1069,7 @@ function renderRecs(out, f, ms, sv) {
     <div class="msg full">Each row assumes you take him now${evMode ? ', ADP drafts the rest of your picks, and the others stack the way real opponents do' : ' and ADP drafts every remaining pick, yours included'}.
     Same simulated postseasons for every row, so differences are paired.
     <b>Wk1</b>: his chance to play wild-card week. <b>In</b>, <b>Bye</b>, <b>G</b>: his team's chance to make the playoffs, to have a round-1 bye (zero in round 1), and its expected games.
-    ${nTie > 1 ? `<b>≈</b> ${nTie} rows within ${Math.round((1 - tieAt) * 100)}% of the best row's value: inside the simulator's noise, so their order means little and any of them is a fair pick.`
+    ${evMode ? '<b>▶</b> the one to take: the most prize money, unless a player within 10% of it covers a position where all of yours are from one team (from round 9), or the leader\'s team will probably miss the playoffs.' : nTie > 1 ? `<b>≈</b> ${nTie} rows within ${Math.round((1 - tieAt) * 100)}% of the best row's value: inside the simulator's noise, so their order means little and any of them is a fair pick.`
       : `No other row is within ${Math.round((1 - tieAt) * 100)}% of the best row's value.`}
     ${evMode ? (lean ? '<b>▲ stack</b>: the best pick also joins players you hold. Stacks get no extra push: they already count at what they win.' : '') : lean ? `<b>▲ stack</b>: the pick a ${Math.round(PlayoffRec.STACK_LEAN * 100)}%-per-teammate lean would take, shown first.${format().bothConf ? ` In this contest it also adds ${Math.round(PlayoffRec.BOTH_LEAN * 100)}% for growing the smaller of your AFC and NFC stacks, because only one team per conference reaches the Super Bowl.` : ''} It won more in simulated contests, for a slightly lower chance to reach the final; real postseasons are too few to prove it. The other rows are in order of value.` : ''}
     ${calm ? `<b>● no reach</b>: the best pick at most ${PlayoffRec.REACH_MAX} spots ahead of his ADP. It did not draft better teams than the top pick in simulated drafts, so take it if you prefer it.` : ''}
