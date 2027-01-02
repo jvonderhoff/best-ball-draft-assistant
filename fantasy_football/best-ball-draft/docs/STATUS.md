@@ -11,6 +11,16 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2027-01-01: `/playoff` expects my later picks to stack
+
+When the prize-money table plays out the rest of a draft, my own later picks now lean toward
+teams I hold (half as hard as real rooms do) instead of following plain ADP, and the Fair
+Catch's prize table steers every contest (`ME`, `STEER` in `static/playoff-money.js`).
+Simulated winnings up 9-17%, round 1 down about 2 points, real past playoffs no clear
+difference. Expect fewer Panthers and more Broncos. PLAYOFF_LAB row 58.
+
+---
+
 ## 2026-12-30: `/playoff` shows one pick, and covers a one-team position
 
 By prize money the first row is now the one to take, marked ▶, with the reason above the

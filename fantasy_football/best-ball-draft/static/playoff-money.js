@@ -5,7 +5,7 @@
  * rare to rank on. Three things make it work here:
  *   1. the Super Bowl of every simulated postseason is replayed SB_DRAWS times, so a
  *      roster that gets there is paid on its average, not on one lucky game;
- *   2. it steers by a FLAT prize table (the Nickel's or the Fair Catch's) even in the
+ *   2. it steers by a FLAT prize table (the Fair Catch's) even in the
  *      big contests, whose own tables put the money on a few giant prizes;
  *   3. the opponents stack the way real ones do (room() below).
  * Everything about the field is worked out once and kept as lookup tables, so a pick
@@ -33,8 +33,9 @@
     nickel: { r2: 8, r3: 25, final: 110, ladder: '1:10000, 2:7500, 3:5000, 4:4000, 5:3000, 6:2000, 7-8:1050, 9-10:750, 11-15:500, 16-20:400, 21-30:300, 31-55:250, 56-110:200' },
     'fair-catch': { r2: 20, r3: 60, final: 22, ladder: '1:10000, 2:6250, 3:3000, 4:2000, 5:1500, 6:1000, 7-8:750, 9-10:500, 11-12:400, 13-15:350, 16-22:300' },
   };
-  // Which table steers which contest. The big ones' own tables steered worse.
-  const STEER = { 'play-action': 'nickel', 'dk-12': 'nickel', nickel: 'nickel', 'fair-catch': 'fair-catch' };
+  /* Which table steers which contest: the Fair Catch's, the flattest, in all of them
+   * (PLAYOFF_LAB row 58). The big ones' own tables steered worse. */
+  const STEER = { 'play-action': 'fair-catch', 'dk-12': 'fair-catch', nickel: 'fair-catch', 'fair-catch': 'fair-catch' };
 
   // ── a real room ────────────────────────────────────────────────────────────
   /* Fitted 2026-12-27 to 100 opponents on 20 finished DK boards: they hold 4.05 from
@@ -42,8 +43,9 @@
    * in all. ADP bots hold 2.6, 1.7 and 8.6. noise: sd of a pick around ADP, by round. */
   const ROOM = { noise: [2, 4.5, 7.5, 9, 9, 9, 9, 9, 9, 9, 5, 3.5].map(x => x * 0.84),
     bonus: 6.6, held: [0, 1, 1.25, 1.45, 1.65], other: 4, plain: 0.1, rb3: 0.8 };
-  const ME = { bonus: 0, other: 0, cap: { QB: 2, RB: 4, WR: 5, TE: 2 } };
-  const MY_NOISE = 6;
+  /* My own later picks keep stacking, half as hard as the room: pure ADP undersold every
+   * pick that starts a stack (PLAYOFF_LAB row 58). */
+  const ME = { bonus: 3.3, other: 4, cap: { QB: 2, RB: 4, WR: 5, TE: 2 } };
   function styles(rng) {
     return Array.from({ length: SEATS }, () => {
       const u = rng(), v = rng(), r = rng(), q = rng(), plain = u < ROOM.plain;
@@ -73,19 +75,6 @@
         k -= st.bonus * ROOM.held[Math.min(4, h)];
         if (h && low === conf[p.team] && h === big[low]) k -= st.other;
       }
-      if (k < key) { key = k; best = i; }
-    }
-    return best;
-  }
-  /* My own later picks: ADP, as in the page's table. */
-  function myPick(M, roster, taken, noise) {
-    const { P, pool, adp } = M, n = { QB: 0, RB: 0, WR: 0, TE: 0 };
-    for (const j of roster) n[P[j].pos]++;
-    let best = -1, key = Infinity;
-    for (const i of pool) {
-      if (adp[i] - 4 * MY_NOISE > key) break;
-      if (taken.has(i) || n[P[i].pos] >= ME.cap[P[i].pos]) continue;
-      const k = adp[i] + MY_NOISE * noise(i);
       if (k < key) { key = k; best = i; }
     }
     return best;
@@ -264,7 +253,7 @@
       ros[me].push(c); taken.add(c);
       for (let pk = board.nextPick + 1; pk <= total; pk++) {
         const s = Rec.seatOfPick(pk, SEATS), noise = i => z[pk * n + i];
-        const i = s === me ? myPick(M, ros[s], taken, noise) : roomPick(M, ros[s], st[s], Math.ceil(pk / SEATS), taken, noise);
+        const i = roomPick(M, ros[s], s === me ? ME : st[s], Math.ceil(pk / SEATS), taken, noise);
         if (i >= 0) { ros[s].push(i); taken.add(i); }
       }
       return { idx: c, ...value(M, ros[me], ros.filter((_, s) => s !== me), contest) };
