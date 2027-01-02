@@ -11,6 +11,15 @@ internals) and `V2_DESIGN.md` (the model, and §4 the dead ends).
 
 ---
 
+## 2027-01-02: Chain-Mover is a contest on `/playoff`
+
+Chosen by hand or by itself from a live draft's name, whichever numeral it carries. It
+steers by the Fair Catch's prize table like every contest, so the picks match that
+setting's. Size ($10, 5,832 entries, final 27) is Chain-Mover II's; III's is assumed equal,
+not checked.
+
+---
+
 ## 2027-01-01: `/playoff` expects my later picks to stack
 
 When the prize-money table plays out the rest of a draft, my own later picks now lean toward

@@ -47,6 +47,8 @@
   const PRESETS = {
     'dk-12': { ...BASE, label: '$5M Playoff Millionaire · $25 · final 1,089', finalSize: 1089, bothConf: true },
     'fair-catch': { ...BASE, label: '$50K Fair Catch · $12 single entry · final 22', finalSize: 22 },
+    // Named without its numeral, so II, III and later ones all match. Size from II's prize data.
+    'chain-mover': { ...BASE, label: '$50K Chain-Mover · $10 · final 27', finalSize: 27 },
     'play-action': { ...BASE, label: '$400K Play-Action · $3 · final 733', finalSize: 733, bothConf: true },
     'nickel': { ...BASE, label: '$100K Nickel · $5 · final 110', finalSize: 110 },
   };

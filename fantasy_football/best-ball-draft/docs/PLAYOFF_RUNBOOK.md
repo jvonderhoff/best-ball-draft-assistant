@@ -197,8 +197,8 @@ python3 tools/preflight.py --playoff
      final came mostly from one or two seasons. Under Details, **Rd 1** (win your
      round-1 pod) is the number with real evidence behind it: about 24% for the
      recommender vs 15% for ADP drafters, across ten past postseasons.
-   - Pick the contest under **Format** first (Millionaire, Fair Catch, Play-Action,
-     Nickel). They differ only in final size, which matters for 1st-place odds and EV,
+   - Pick the contest under **Format** first (Millionaire, Fair Catch, Chain-Mover,
+     Play-Action, Nickel). They differ only in final size, which matters for 1st-place odds and EV,
      not for the ranking by P(final). DK's playoff format is 12 players (PLAYOFF_DESIGN §1).
    - The recommender never offers a pick that would leave your roster short of 1 QB,
      1 RB, 2 WR and 1 TE with the picks left, or over 3 QB / 3 TE. DK voids such a

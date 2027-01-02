@@ -54,8 +54,9 @@ tournaments out of the public lobby JSON, so this cannot be fetched):
 | $100K Nickel | $5 | 23.7K | 15.6% | 10 | 110 |
 | $50K Spy | $100 | 540 | 7.4% | 1 | not whole: advances differently |
 | $50K Fair Catch | $12 | 4,752 | 12.3% | 1 | 22 |
+| $50K Chain-Mover II | $10 | 5,832 | 14.3% | ? | 27 |
 
-The four whose field divides by 216 are presets on `/playoff`. Field General and Spy are
+The five whose field divides by 216 are presets on `/playoff`. Field General and Spy are
 not, until their rounds tab is read. Playoff Sit & Gos (3 or 6 players, $1-$10,600, rake
 10% up to $50 and 5.7% from $530) score the whole postseason cumulatively, which the
 recommender does not model.

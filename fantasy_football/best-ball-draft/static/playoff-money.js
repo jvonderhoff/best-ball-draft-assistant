@@ -35,7 +35,7 @@
   };
   /* Which table steers which contest: the Fair Catch's, the flattest, in all of them
    * (PLAYOFF_LAB row 58). The big ones' own tables steered worse. */
-  const STEER = { 'play-action': 'fair-catch', 'dk-12': 'fair-catch', nickel: 'fair-catch', 'fair-catch': 'fair-catch' };
+  const STEER = { 'play-action': 'fair-catch', 'dk-12': 'fair-catch', nickel: 'fair-catch', 'fair-catch': 'fair-catch', 'chain-mover': 'fair-catch' };
 
   // ── a real room ────────────────────────────────────────────────────────────
   /* Fitted 2026-12-27 to 100 opponents on 20 finished DK boards: they hold 4.05 from
